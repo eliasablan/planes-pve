@@ -2,7 +2,7 @@
 
 import { Canvas, type RootState } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { EnemyDirections } from "./EnemyDirections";
 import { Environment } from "./Environment";
@@ -28,15 +28,13 @@ function configureRenderer(state: RootState) {
 export default function Scene({ onExit }: { onExit?: () => void }) {
   const { settings, update, dpr } = useDisplaySettings();
   const overlay = useRef<HTMLCanvasElement>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
   const gameStatus = useGameStore(state => state.gameStatus);
   const hp = useGameStore(state => state.hp);
   const paused = useGameStore(state => state.paused);
   const isFinished = hp <= 0 || gameStatus === "finished";
 
-  useEffect(() => {
-    startRun();
-    return stopGameAudio;
-  }, []);
+  useEffect(() => stopGameAudio, []);
 
   useEffect(() => {
     const togglePause = (event: KeyboardEvent) => {
@@ -56,7 +54,7 @@ export default function Scene({ onExit }: { onExit?: () => void }) {
   const handleRestart = () => {
     resetRun();
     unlockGameAudio();
-    startRun();
+    setCountdown(null);
   };
 
   const handleExit = () => {
@@ -66,7 +64,7 @@ export default function Scene({ onExit }: { onExit?: () => void }) {
 
   return (
     <div data-game-shell tabIndex={-1} className="outline-none absolute inset-0 h-screen w-screen overflow-hidden bg-black select-none">
-      {gameStatus === "playing" && (
+      {!isFinished && (
         <>
           <Canvas
             shadows="percentage"
@@ -81,16 +79,33 @@ export default function Scene({ onExit }: { onExit?: () => void }) {
             <Suspense fallback={null}>
               <Physics gravity={[0, 0, 0]} paused={paused}>
                 <Environment />
-                <Airplane />
-                <PveDirector />
-                <EnemyDirections overlay={overlay} />
+                <Airplane onCountdown={setCountdown} onReady={startRun} />
+                {gameStatus === "playing" && <>
+                  <PveDirector />
+                  <EnemyDirections overlay={overlay} />
+                </>}
               </Physics>
             </Suspense>
           </Canvas>
+          {isFinished ? null : gameStatus === "playing" ? (
+            <>
               <canvas ref={overlay} aria-hidden width={800} height={800}
                 style={{ width: `min(64vmin, ${4.3 * settings.hudScale}px)` }}
                 className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
-          <HUD display={settings} onDisplayChange={update} />
+              <HUD display={settings} onDisplayChange={update} />
+            </>
+          ) : (
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center pt-[8dvh] text-wf-ink [text-shadow:0_2px_12px_black]">
+              {countdown === null ? (
+                <p className="absolute inset-0 grid place-items-center bg-black text-sm text-wf-dim">Preparing your aircraft…</p>
+              ) : (
+                <>
+                  <span className="text-sm font-medium uppercase tracking-[.24em]">Flight starts in</span>
+                  <span key={countdown} className="countdown-digit text-[clamp(3rem,10dvh,6rem)] font-light leading-none tabular-nums">{countdown}</span>
+                </>
+              )}
+            </div>
+          )}
         </>
       )}
 

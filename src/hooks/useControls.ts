@@ -18,7 +18,7 @@ export type Controls = {
   mouseY: number;
 };
 
-export function useControls() {
+export function useControls(enabled = true) {
   const [controls, setControls] = useState<Controls>({
     throttleUp: false,
     throttleDown: false,
@@ -38,6 +38,7 @@ export function useControls() {
   });
 
   useEffect(() => {
+    if (!enabled) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.matches("input,select,textarea,[contenteditable]")) return;
       switch (e.key.toLowerCase()) {
@@ -108,7 +109,7 @@ export function useControls() {
       window.removeEventListener("mousedown", handleMouseDown);
       window.removeEventListener("mouseup", handleMouseUp);
     };
-  }, []);
+  }, [enabled]);
 
   return controls;
 }

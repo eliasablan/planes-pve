@@ -153,3 +153,18 @@ html {
   0% { transform: translate(-50%, -50%) scale(1.4); opacity: 0.9; }
   100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .flight-entry { animation: flight-entry 240ms ease-out both; }
+  .countdown-digit { animation: countdown 280ms ease-out both; }
+}
+
+@keyframes flight-entry {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes countdown {
+  from { opacity: .4; transform: scale(1.22); }
+  to { opacity: 1; transform: scale(1); }
+}

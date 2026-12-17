@@ -2,8 +2,9 @@
 
 import { useFrame } from "@react-three/fiber";
 import { CollisionEnterPayload, CuboidCollider, RigidBody, RapierRigidBody } from "@react-three/rapier";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState } from "react";
 import * as THREE from "three";
+import { APPROACH_DISTANCE, countdownAt, frameApproach, INTRO_SECONDS } from "@/lib/flightIntro";
 import { useControls } from "@/hooks/useControls";
 import { PerspectiveCamera, Trail } from "@react-three/drei";
 import { useGameStore } from "@/store/useGameStore";
@@ -28,9 +29,15 @@ import {
   nextThrottle,
 } from "@/lib/flightFrame";
 
-export function Airplane() {
+export function Airplane({ onCountdown, onReady }: {
+  onCountdown: (value: number) => void;
+  onReady: () => void;
+}) {
   const rb = useRef<RapierRigidBody>(null);
-  const controls = useControls();
+  const playing = useGameStore(state => state.gameStatus === "playing");
+  const controls = useControls(playing);
+  const [reducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const approach = useRef({ elapsed: 0, digit: 0 });
   const hp = useGameStore((state) => state.hp);
   const [firing] = useState(() => createPveFiring({ getState: useGameStore.getState, playSound: playGameSound }));
   
@@ -43,13 +50,28 @@ export function Airplane() {
 
   const { damageRadius } = WORLD_TOPOLOGY.combatBoundary;
 
-  useEffect(() => {
-    spawnTime.current = Date.now();
-  }, []);
-
   useFrame((state, delta) => {
     const game = useGameStore.getState();
     if (!rb.current || game.hp <= 0 || game.paused) return;
+
+    if (game.gameStatus === "idle") {
+      const camera = state.camera;
+      if (!(camera instanceof THREE.PerspectiveCamera) || !camera.parent) return;
+      const shot = approach.current;
+      // Don't count asset loading or tab suspension against the pilot.
+      if (shot.digit && !document.hidden) shot.elapsed += Math.min(delta, .1);
+      rb.current.setLinvel({ x: 0, y: 0, z: -FLIGHT_MODEL.cruiseSpeed }, true);
+      frameApproach(camera, shot.elapsed, reducedMotion);
+      const digit = countdownAt(shot.elapsed);
+      if (shot.elapsed >= INTRO_SECONDS) {
+        spawnTime.current = Date.now();
+        onReady();
+      } else if (digit !== shot.digit) {
+        shot.digit = digit;
+        onCountdown(digit);
+      }
+      return;
+    }
 
     if (controls.selectMG) game.setSelectedWeapon('mg');
     if (controls.selectMissile) game.setSelectedWeapon('missile');
@@ -105,7 +127,7 @@ export function Airplane() {
   });
 
   const handleCollision = (e: CollisionEnterPayload) => {
-    if (Date.now() - spawnTime.current < invulnerabilityDuration) return;
+    if (!playing || Date.now() - spawnTime.current < invulnerabilityDuration) return;
     if (e.other.rigidBodyObject?.name === "ground") {
       eliminateLocalPlayer();
     }
@@ -113,7 +135,7 @@ export function Airplane() {
 
   return (
     <>
-      <RigidBody ref={rb} colliders={false} position={[0, 250, 0]} onCollisionEnter={handleCollision}>
+      <RigidBody ref={rb} colliders={false} position={[0, 250, APPROACH_DISTANCE]} onCollisionEnter={handleCollision}>
         {/* Preserve the loaded aircraft's measured flight response independently of cosmetic meshes. */}
         <CuboidCollider args={[1.32, .25, 1.2]} massProperties={{
           mass: 7.3572,
@@ -122,7 +144,7 @@ export function Airplane() {
           angularInertiaLocalFrame: { x: .707125, y: .002598, z: -.707079, w: -.002599 },
         }} />
         <PerspectiveCamera makeDefault position={[0, 1.5, 5]} fov={75} near={1} far={5000}>
-          <Slipstream />
+          {playing && <Slipstream />}
         </PerspectiveCamera>
         <group>
           {hp < 75 && (
@@ -133,7 +155,7 @@ export function Airplane() {
           <AirplaneModel hp={hp} />
         </group>
       </RigidBody>
-      {shots.map(shot => (
+      {playing && shots.map(shot => (
         <Projectile key={shot.id} shot={shot} onEnd={() => setShots(prev => prev.filter(s => s.id !== shot.id))} />
       ))}
     </>
