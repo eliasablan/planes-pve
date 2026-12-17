@@ -74,8 +74,8 @@ export function GameDisplayControls({ settings, onChange }: {
       if (event.key === "Escape") { event.stopPropagation(); closePanel(); }
       else if (event.target instanceof HTMLElement && (event.target.matches("input,select,textarea") || event.key === " ")) event.stopPropagation();
     }} onPointerDown={event => event.stopPropagation()} onMouseDown={event => event.stopPropagation()} onMouseMove={event => event.stopPropagation()}>
-      <button aria-label="Pause" title="Pause [P]" onClick={pauseRun} className="wf-frame flex w-10 items-center justify-center text-wf-ink hover:border-wf-ink">
-        <Pause className="h-4 w-4" />
+      <button aria-label="Pause" aria-keyshortcuts="P" title="Pause and view controls [P]" onClick={pauseRun} className="wf-frame flex w-10 flex-col items-center justify-center gap-1 text-wf-ink hover:border-wf-ink">
+        <Pause className="h-4 w-4" /><kbd className="text-xs font-semibold [@media(max-height:500px)]:hidden">P</kbd>
       </button>
       <button aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"} title="Fullscreen [F]" onClick={toggleFullscreen} className="wf-frame flex w-10 items-center justify-center text-wf-ink hover:border-wf-ink">
         {fullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
@@ -83,7 +83,7 @@ export function GameDisplayControls({ settings, onChange }: {
       <button aria-label="Display settings" aria-expanded={open} aria-controls={panelId} title="Display settings" onClick={() => open ? closePanel() : setOpen(true)} className="wf-frame flex w-10 items-center justify-center text-wf-ink hover:border-wf-ink"><Settings2 className="h-4 w-4" /></button>
       {open && (
         <div id={panelId} role="region" aria-label="Display settings" className="wf-frame absolute bottom-full right-0 mb-2 w-64 bg-black/95 p-4 text-xs text-wf-ink">
-          <div className="mb-4 flex items-center justify-between font-bold"><span>DISPLAY_SETTINGS</span><button aria-label="Close display settings" onClick={closePanel} className="p-1 hover:bg-wf-ink hover:text-black"><X className="h-4 w-4" /></button></div>
+          <div className="mb-4 flex items-center justify-between font-bold"><span>Display settings</span><button aria-label="Close display settings" onClick={closePanel} className="p-1 hover:bg-wf-ink hover:text-black"><X className="h-4 w-4" /></button></div>
           <label className="block">HUD size <span className="float-right tabular-nums">{settings.hudScale}%</span>
             <input aria-label="HUD size" type="range" min={80} max={150} step={5} value={settings.hudScale} onChange={event => onChange({...settings, hudScale: Number(event.target.value)})} className="mt-3 block w-full accent-wf-ink" />
           </label>
@@ -93,7 +93,7 @@ export function GameDisplayControls({ settings, onChange }: {
             </select>
           </label>
           <div className="mt-4 border-t border-wf-hair pt-4"><GameAudioControls /></div>
-          <p className="mt-3 leading-5 text-wf-dim">Full screen: F · Pause: P<br />Adjust HUD size to your monitor.</p>
+          <p className="mt-3 leading-5 text-wf-dim">F · Fullscreen &nbsp; P · Pause<br />Adjust HUD size to your monitor.</p>
           {error && <p role="status" className="mt-2 text-wf-danger">{error}</p>}
         </div>
       )}

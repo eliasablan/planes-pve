@@ -27,7 +27,7 @@ export function LocalScoreboardTable({
     <div className="wf-frame overflow-x-auto">
       <table className="w-full min-w-[440px] text-left">
         <caption className="sr-only">Global top 10 scores</caption>
-        <thead className="border-b border-wf-line text-[11px] font-medium text-wf-dim">
+        <thead className="border-b border-wf-line text-xs font-medium text-wf-dim">
           <tr>
             {["RANK", "NAME", "SCORE", "WAVE", "KILLS"].map((label, index) => (
               <th key={label} scope="col" className={`px-3 py-3 sm:px-4 ${index > 1 ? "text-right" : ""}`}>{label}</th>

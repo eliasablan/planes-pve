@@ -49,7 +49,8 @@ export default function Scene({ onExit }: { onExit?: () => void }) {
 
   useEffect(() => {
     const togglePause = (event: KeyboardEvent) => {
-      if ((event.code !== "KeyP" && event.key !== "Escape") || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+      const windowedEscape = event.key === "Escape" && !document.fullscreenElement;
+      if ((event.code !== "KeyP" && !windowedEscape) || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
         (event.target instanceof HTMLElement && event.target.matches("input,select,textarea,[contenteditable]"))) return;
       if (useGameStore.getState().paused) {
         resumeRun();

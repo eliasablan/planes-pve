@@ -9,7 +9,7 @@
   --font-mono: var(--font-chakra-petch), monospace;
   /* Wireframe identity: white line work on pure black; red only for danger. */
   --color-wf-ink: #f2f2f0;
-  --color-wf-dim: rgb(242 242 240 / 0.6);
+  --color-wf-dim: rgb(242 242 240 / 0.72);
   --color-wf-line: rgb(242 242 240 / 0.85);
   --color-wf-hair: rgb(242 242 240 / 0.22);
   --color-wf-fill: rgb(0 0 0 / 0.6);
@@ -64,7 +64,7 @@
   --secondary: #1a1a1a;
   --secondary-foreground: #f2f2f0;
   --muted: #141414;
-  --muted-foreground: rgb(242 242 240 / 0.6);
+  --muted-foreground: rgb(242 242 240 / 0.72);
   --accent: #f2f2f0;
   --accent-foreground: #000000;
   --destructive: #ff4d3d;
@@ -154,6 +154,18 @@ html {
   100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
 }
 
+.wf-key {
+  display: inline-block;
+  min-width: 1.65rem;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid rgb(242 242 240 / 0.45);
+  background: rgb(255 255 255 / 0.06);
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .flight-entry { animation: flight-entry 240ms ease-out both; }
   .countdown-digit { animation: countdown 280ms ease-out both; }
@@ -184,4 +196,11 @@ html {
   45% { opacity: 1; transform: translateY(4px) rotate(0.25deg); }
   70% { transform: translateY(-2px); }
   100% { transform: none; }
+}
+
+.aircraft-preview::before {
+  content: "";
+  position: absolute;
+  inset: -15% -10% 0;
+  background: radial-gradient(ellipse, #122942 0%, rgb(10 25 43 / 0.84) 32%, transparent 70%);
 }

@@ -4,15 +4,18 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { resetRun } from "@/lib/runLifecycle";
 import { unlockGameAudio } from "@/lib/gameAudio";
-import { FLIGHT_CONTROLS } from "@/lib/flightControls";
+import { FlightControls } from "@/components/ui/FlightControls";
+import { ArrowUpRight } from "lucide-react";
 import { IslandBackdrop } from "@/components/ui/IslandBackdrop";
 import { SiteNav } from "@/components/ui/SiteNav";
+
+const AircraftPreview = dynamic(() => import("@/components/game/AircraftPreview"), { ssr: false });
 
 const Scene = dynamic(() => import("@/components/game/Scene"), {
   ssr: false,
   loading: () => (
-    <div className="flex min-h-screen items-center justify-center bg-black text-sm text-wf-dim">
-      LOADING_FLIGHT_DECK
+    <div className="flex min-h-dvh items-center justify-center bg-black text-sm text-wf-dim">
+      Preparing your aircraft…
     </div>
   ),
 });
@@ -31,39 +34,34 @@ export default function Home() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-black text-wf-ink">
+    <main className="relative min-h-dvh overflow-hidden bg-black text-wf-ink">
       <IslandBackdrop className="absolute inset-0 h-full w-full" />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1440px] flex-col justify-between gap-4 p-4 sm:p-6">
+      <div className="relative z-10 mx-auto flex min-h-dvh max-w-[1440px] flex-col justify-between gap-4 p-4 sm:p-6">
         <SiteNav />
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-end">
-          <section className="wf-frame max-w-xl p-6">
-            <h1 className="text-5xl font-light leading-none sm:text-7xl">
-              Skybound <span className="text-[0.4em] font-normal text-wf-dim">{"// Survival"}</span>
-            </h1>
-            <p className="mt-5 max-w-[46ch] text-base leading-7 text-wf-dim">
-              Hold the sky over the island against endless enemy waves. Grab supplies between waves. The run ends when the airframe does.
-            </p>
-            <button onClick={startRun} className="wf-button mt-7 px-10 py-3 text-lg font-semibold">
-              Take off
-            </button>
+        <div className="grid items-end gap-7 md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_330px]">
+          <section className="w-full max-w-[740px]">
+            <h1 className="sr-only">Skybound Survival</h1>
+            <div aria-hidden className="aircraft-preview pointer-events-none relative aspect-[2.25]">
+              <AircraftPreview />
+            </div>
+            <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-6">
+              <button onClick={startRun} className="group inline-flex min-h-13 w-full shrink-0 items-center justify-between gap-10 bg-wf-ink px-6 text-lg font-semibold text-black hover:bg-white sm:w-auto">
+                Take off <ArrowUpRight aria-hidden className="size-5 motion-safe:transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </button>
+              <p className="max-w-[32ch] text-center text-base leading-6 text-wf-ink [text-shadow:0_1px_4px_black] sm:text-left">
+                Defend the island. Survive as many waves as you can.
+              </p>
+            </div>
           </section>
 
-          <aside className="wf-frame p-5">
-            <h2 className="text-center text-lg font-medium">FLIGHT_CONTROLS</h2>
-            <ul className="mt-4 divide-y divide-wf-hair">
-              {FLIGHT_CONTROLS.map((control) => (
-                <li key={control.label} className="flex items-center justify-between py-2.5 text-sm">
-                  <span className="text-wf-dim">{control.label}</span>
-                  <span className="flex gap-1">
-                    {control.keys.map((key) => (
-                      <kbd key={key} className="border border-wf-line px-1.5 text-xs">{key}</kbd>
-                    ))}
-                  </span>
-                </li>
-              ))}
-            </ul>
+          <aside className="wf-frame bg-black/85 p-5">
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-[0.14em] text-wf-dim">Flight controls</h2>
+            <FlightControls compact />
+            <p className="mt-4 border-t border-wf-hair pt-4 text-[15px] leading-7">
+              Press <kbd className="wf-key">P</kbd> in flight to pause and see how to play.
+            </p>
           </aside>
         </div>
       </div>

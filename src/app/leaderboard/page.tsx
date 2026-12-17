@@ -14,7 +14,7 @@ export default function Leaderboard() {
               High scores <span className="text-[0.4em] font-normal text-wf-dim">{"// Top 10"}</span>
             </h1>
             <p className="max-w-sm text-sm leading-6 text-wf-dim">
-              The best survival runs, shared across pilots and devices.
+              See how your best flight compares with pilots worldwide.
             </p>
           </div>
           <GlobalScoreboardPanel />

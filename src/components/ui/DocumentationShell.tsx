@@ -12,7 +12,7 @@ export function DocumentationShell({ title, intro, page, sections, children }: {
         <div className="grid gap-10 py-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16 lg:py-14">
           <aside>
             <nav aria-label="On this page" className="wf-frame flex flex-wrap gap-x-6 gap-y-3 p-4 text-sm lg:sticky lg:top-6 lg:flex-col lg:gap-3">
-              <p className="w-full text-[11px] font-medium text-wf-dim">ON_THIS_PAGE</p>
+              <p className="w-full text-xs font-medium text-wf-dim">ON THIS PAGE</p>
               {sections.map(({ id, label }) => <a key={id} href={`#${id}`} className="text-wf-dim hover:text-wf-ink">{label}</a>)}
             </nav>
           </aside>
@@ -40,7 +40,7 @@ export function GuideTable({ label, headers, rows }: { label: string; headers: s
     <div className="wf-frame overflow-x-auto">
       <table className="w-full text-left text-sm leading-6">
         <caption className="sr-only">{label}</caption>
-        <thead className="border-b border-wf-line text-wf-ink"><tr>{headers.map((header) => <th key={header} scope="col" className="whitespace-nowrap px-4 py-3 text-[11px] font-medium text-wf-dim">{header.toUpperCase().replace(/\s+/g, "_")}</th>)}</tr></thead>
+        <thead className="border-b border-wf-line text-wf-ink"><tr>{headers.map((header) => <th key={header} scope="col" className="whitespace-nowrap px-4 py-3 text-xs font-medium text-wf-dim">{header.toUpperCase()}</th>)}</tr></thead>
         <tbody className="divide-y divide-wf-hair">{rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex} className="px-4 py-4 align-top first:font-medium first:text-wf-ink">{cell}</td>)}</tr>)}</tbody>
       </table>
     </div>
