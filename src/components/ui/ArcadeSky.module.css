@@ -1,0 +1,56 @@
+.sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 52% 43% at 68% 74%, #ff6594 0%, #943fa4 27%, #422081 51%, transparent 85%),
+    radial-gradient(ellipse 80% 75% at 80% 60%, #16297b, transparent 90%),
+    linear-gradient(#020613, #090e27 58%, #352369 82%);
+}
+.sun {
+  position: absolute;
+  left: 68%;
+  bottom: 17%;
+  width: min(33vw, 48vh);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: linear-gradient(#ffe1ad, #ff8296 38%, #fd2fa9 80%);
+  mask-image: linear-gradient(#000 32%, transparent 76%), repeating-linear-gradient(#000 0 4%, transparent 4% 5.5%);
+}
+.range {
+  position: absolute;
+  width: 100%;
+  height: 36%;
+  bottom: 13%;
+}
+.floor {
+  position: absolute;
+  inset: 84% 0 0;
+  background: linear-gradient(transparent, #030619 97%), linear-gradient(#293172, #090b29 34%);
+  perspective: 130px;
+  overflow: hidden;
+  border-top: 1px solid #6b95ff;
+  box-shadow: 0 -2px 20px #267aff55;
+}
+.floor::before {
+  content: "";
+  position: absolute;
+  inset: 0 -50% -150%;
+  transform-origin: top;
+  transform: rotateX(55deg);
+  background: linear-gradient(#617fff88 2px, transparent 2px), linear-gradient(90deg, #617fff88 2px, transparent 2px);
+  background-size: 4% 12%;
+  background-repeat: repeat;
+}
+.sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #020617cf, transparent 64%), linear-gradient(transparent 75%, #020617ee);
+}
+@media (max-width: 760px) {
+  .sun { width: 54vw; left: 58%; bottom: 24%; }
+  .range { height: 23%; }
+  .sky::after { background: linear-gradient(transparent 65%, #020617 95%); }
+}

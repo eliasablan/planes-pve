@@ -197,10 +197,3 @@ html {
   70% { transform: translateY(-2px); }
   100% { transform: none; }
 }
-
-.aircraft-preview::before {
-  content: "";
-  position: absolute;
-  inset: -15% -10% 0;
-  background: radial-gradient(ellipse, #122942 0%, rgb(10 25 43 / 0.84) 32%, transparent 70%);
-}

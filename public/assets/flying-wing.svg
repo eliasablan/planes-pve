@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="1280" viewBox="-500 -500 1000 800">
+  <defs>
+    <linearGradient id="titanium" x1="0" y1="1" x2=".95" y2=".18">
+      <stop stop-color="#0b101e"/><stop offset=".34" stop-color="#28384c"/><stop offset=".58" stop-color="#536982"/><stop offset=".83" stop-color="#1b263b"/><stop offset="1" stop-color="#131a2d"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".8" y2="1">
+      <stop stop-color="#91d9ff"/><stop offset=".26" stop-color="#314155"/><stop offset=".53" stop-color="#98b9dd"/><stop offset=".78" stop-color="#27314b"/><stop offset="1" stop-color="#718cad"/>
+    </linearGradient>
+    <linearGradient id="hull" x2=".9" y2=".32">
+      <stop stop-color="#0a1121"/><stop offset=".56" stop-color="#1d2b41"/><stop offset="1" stop-color="#405371"/>
+    </linearGradient>
+    <linearGradient id="keel">
+      <stop stop-color="#566780"/><stop offset=".24" stop-color="#2a3a50"/><stop offset=".88" stop-color="#101829"/><stop offset="1" stop-color="#202d41"/>
+    </linearGradient>
+    <linearGradient id="glass" x1=".2" y1="0" x2=".7" y2=".9">
+      <stop stop-color="#031221"/><stop offset=".27" stop-color="#427b9d"/><stop offset=".32" stop-color="#1c405e"/><stop offset=".62" stop-color="#071724"/><stop offset="1" stop-color="#020611"/>
+    </linearGradient>
+    <linearGradient id="engine" x2="0" y2="1">
+      <stop stop-color="#02050a"/><stop offset=".47" stop-color="#051827"/><stop offset="1" stop-color="#007491"/>
+    </linearGradient>
+    <filter id="halo" x="-60%" y="-50%" width="220%" height="200%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <g id="lights" fill="none" stroke="#27faff" stroke-linejoin="round">
+      <path d="M12-443 77-41 94 174 124 228" stroke-width="4"/>
+      <path d="M409 121 478 206 478 232 405 249" stroke-width="9"/>
+      <path d="M129 267H213" stroke-width="9"/>
+    </g>
+    <!-- One half of the planform, from the nose down the swept leading edge. -->
+    <g id="half">
+      <path fill="#070e1c" stroke="#101c2f" stroke-width="4" d="M0-480 7-472 76-295 185-148 408 120 478 206 478 232 405 249 226 269 218 278 117 278 76 252 0 154Z"/>
+      <path fill="url(#titanium)" d="M0-480 7-472 76-295 185-148 478 206 405 228 212 239 95 226 0 139Z"/>
+      <path fill="#0b1425" d="M76-295 185-148 408 120 190-60 105-126Z"/>
+      <path fill="url(#rim)" d="M0-480 7-472 76-295 185-148 478 206 424 156 172-139 67-273Z"/>
+      <path fill="#172135" d="M172-139 424 156 268 49Z"/>
+      <path fill="url(#hull)" d="M105-126 190-60 424 156 286 133 147 54Z"/>
+      <path fill="#101b2c" d="M147 54 286 133 424 156 474 207 243 192Z"/>
+      <path fill="url(#titanium)" d="M243 192 474 207 405 228 241 236Z"/>
+      <path fill="#283348" d="M240 240 403 232 472 212 472 229 401 245 234 263Z"/>
+      <path fill="#111a2b" d="M110-81 167 20 239 192 229 260 111 247Z"/>
+      <path fill="url(#hull)" d="M118 2 173 63 220 195 213 227 131 224Z"/>
+      <path fill="#070e19" d="M137 77 165 101 188 164 152 156Z"/>
+      <path fill="url(#engine)" stroke="#15253b" stroke-width="4" d="M115 235 220 239 226 271 117 272Z"/>
+      <path fill="url(#hull)" d="M6-466 75-288 105-126 125 46 124 228 84 207Z"/>
+      <path fill="url(#keel)" d="M0-480 12-443 77-41 94 174 124 228 78 244 0 142Z"/>
+      <path fill="#0e1728" d="M0-480 12-443 77-41 45-88 20-328Z"/>
+      <path fill="url(#titanium)" d="M0-54 44-88 77-41 94 174 0 142Z"/>
+      <path fill="#1c283d" d="M0-54 44-88 24 83 0 142Z"/>
+      <path fill="#0a1220" d="M0 142 94 174 124 228 78 244Z"/>
+      <path fill="#32415a" d="M0 142 94 174 78 218Z"/>
+      <g fill="none" stroke="#8da7c6" stroke-width="2" opacity=".5">
+        <path d="M0-480 7-472 76-295 185-148 408 120M0 142 78 244 124 228M238 237 405 228 474 207M243 192 424 202M44-88 77-41M0-54 24 83"/>
+        <path d="M144 105 170 124M148 120 176 138M151 135 181 152"/>
+      </g>
+      <use xlink:href="#lights" filter="url(#halo)"/>
+      <use xlink:href="#lights"/>
+      <path stroke="white" stroke-width="3" d="M129 267H213"/>
+    </g>
+  </defs>
+  <use xlink:href="#half"/>
+  <use xlink:href="#half" transform="scale(-1 1)"/>
+  <path fill="#030918" stroke="#516981" stroke-width="3" d="M0-324Q38-279 43-151L37-102 0-62-37-102-43-151Q-38-279 0-324Z"/>
+  <path fill="url(#glass)" d="M0-310Q34-265 36-152L29-109 0-78-29-109-36-152Q-34-265 0-310Z"/>
+  <path fill="none" stroke="#87dcff" opacity=".6" stroke-width="3" d="M-34-161Q-33-261 0-309L9-292"/>
+</svg>
