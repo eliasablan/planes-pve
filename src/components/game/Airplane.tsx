@@ -13,6 +13,7 @@ import { createPveFiring, WEAPONS } from "@/lib/pveCombat";
 import { Projectile, type Shot } from "./Projectiles";
 import { Slipstream } from "./Slipstream";
 import { AirplaneModel } from "./AirplaneModel";
+import { Explosion } from "./PveDirector";
 import { WORLD_TOPOLOGY } from "@/lib/worldTopology";
 import {
   DAMAGE,
@@ -29,7 +30,8 @@ import {
   nextThrottle,
 } from "@/lib/flightFrame";
 
-export function Airplane({ onCountdown, onReady }: {
+export function Airplane({ explosionTime, onCountdown, onReady }: {
+  explosionTime: number | null;
   onCountdown: (value: number) => void;
   onReady: () => void;
 }) {
@@ -146,14 +148,20 @@ export function Airplane({ onCountdown, onReady }: {
         <PerspectiveCamera makeDefault position={[0, 1.5, 5]} fov={75} near={1} far={5000}>
           {playing && <Slipstream />}
         </PerspectiveCamera>
-        <group>
-          {hp < 75 && (
-            <Trail width={1.5} length={8} color={hp < 40 ? "#111" : "#fff"} attenuation={(t) => t * t}>
-              <mesh position={[0, 0, 1.2]} />
-            </Trail>
-          )}
-          <AirplaneModel hp={hp} />
-        </group>
+        {explosionTime !== null ? (
+          <group scale={0.24}>
+            <Explosion explosion={{ id: "player", position: [0, 0, 0], color: "#ffb347", timestamp: explosionTime }} />
+          </group>
+        ) : (
+          <group>
+            {hp < 75 && (
+              <Trail width={1.5} length={8} color={hp < 40 ? "#111" : "#fff"} attenuation={(t) => t * t}>
+                <mesh position={[0, 0, 1.2]} />
+              </Trail>
+            )}
+            <AirplaneModel hp={hp} />
+          </group>
+        )}
       </RigidBody>
       {playing && shots.map(shot => (
         <Projectile key={shot.id} shot={shot} onEnd={() => setShots(prev => prev.filter(s => s.id !== shot.id))} />

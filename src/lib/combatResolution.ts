@@ -12,6 +12,7 @@ export function applyLocalDamage(damage: number, source: "enemy" | "environment"
     playGameSound({ type: nextHp === 0 ? "enemy-fatal" : "enemy-hit" });
   }
   if (state.hp > 0 && nextHp === 0) {
+    useGameStore.setState({ flightLoss: source === "enemy" ? "enemy" : "boundary" });
     finishRun();
   }
   return { hp: nextHp, eliminated: state.hp > 0 && nextHp === 0 };
@@ -20,7 +21,7 @@ export function applyLocalDamage(damage: number, source: "enemy" | "environment"
 export function eliminateLocalPlayer() {
   const state = useGameStore.getState();
   if (state.hp <= 0) return { eliminated: false };
-  state.setHp(0);
+  useGameStore.setState({ hp: 0, flightLoss: "crash" });
   finishRun();
   return { eliminated: true };
 }

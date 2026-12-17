@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { EnemyDirections } from "./EnemyDirections";
 import { Environment } from "./Environment";
 import { Airplane } from "./Airplane";
-import { PveDirector } from "./PveDirector";
+import { EXPLOSION_DURATION_MS, PveDirector } from "./PveDirector";
 import { useGameStore } from "@/store/useGameStore";
 import { HUD } from "../ui/HUD";
 import { useDisplaySettings } from "../ui/GameDisplayControls";
@@ -33,6 +33,17 @@ export default function Scene({ onExit }: { onExit?: () => void }) {
   const hp = useGameStore(state => state.hp);
   const paused = useGameStore(state => state.paused);
   const isFinished = hp <= 0 || gameStatus === "finished";
+  const explosionTime = useGameStore(state =>
+    state.flightLoss === "crash" || state.flightLoss === "enemy" ? state.endTime : null
+  );
+  const [explosionShown, setExplosionShown] = useState(false);
+  const showResults = isFinished && (explosionTime === null || explosionShown);
+
+  useEffect(() => {
+    if (explosionTime === null) return;
+    const timer = window.setTimeout(() => setExplosionShown(true), EXPLOSION_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [explosionTime]);
 
   useEffect(() => stopGameAudio, []);
 
@@ -52,6 +63,7 @@ export default function Scene({ onExit }: { onExit?: () => void }) {
   }, []);
 
   const handleRestart = () => {
+    setExplosionShown(false);
     resetRun();
     unlockGameAudio();
     setCountdown(null);
@@ -64,7 +76,7 @@ export default function Scene({ onExit }: { onExit?: () => void }) {
 
   return (
     <div data-game-shell tabIndex={-1} className="outline-none absolute inset-0 h-screen w-screen overflow-hidden bg-black select-none">
-      {!isFinished && (
+      {!showResults && (
         <>
           <Canvas
             shadows="percentage"
@@ -77,9 +89,9 @@ export default function Scene({ onExit }: { onExit?: () => void }) {
             camera={{ position: [0, 5, 10], fov: 60 }}
           >
             <Suspense fallback={null}>
-              <Physics gravity={[0, 0, 0]} paused={paused}>
+              <Physics gravity={[0, 0, 0]} paused={paused || isFinished}>
                 <Environment />
-                <Airplane onCountdown={setCountdown} onReady={startRun} />
+                <Airplane explosionTime={explosionTime} onCountdown={setCountdown} onReady={startRun} />
                 {gameStatus === "playing" && <>
                   <PveDirector />
                   <EnemyDirections overlay={overlay} />
@@ -110,7 +122,7 @@ export default function Scene({ onExit }: { onExit?: () => void }) {
       )}
 
       {paused && !isFinished && <PauseMenu onExit={handleExit} />}
-      {isFinished && <GameOver onRestart={handleRestart} onExit={handleExit} />}
+      {showResults && <GameOver onRestart={handleRestart} onExit={handleExit} />}
     </div>
   );
 }

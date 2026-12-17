@@ -10,6 +10,7 @@ export type KillLogEntry = {
   timestamp: number;
 };
 
+export type FlightLoss = "crash" | "enemy" | "boundary";
 export type GameStatus = "idle" | "playing" | "finished";
 export type EnemyRole = "scout" | "fighter" | "bomber";
 export type PickupKind = "ammo" | "missile" | "repair";
@@ -103,6 +104,7 @@ interface GameState extends FlightSnapshot {
   
   // Run context
   gameStatus: GameStatus;
+  flightLoss: FlightLoss | null;
   startTime: number | null;
   endTime: number | null;
   
@@ -162,6 +164,7 @@ export const useGameStore = create<GameState>((set) => ({
   pvePickupReceipts: [],
   
   gameStatus: "idle",
+  flightLoss: null,
   startTime: null,
   endTime: null,
   
@@ -310,6 +313,7 @@ export const useGameStore = create<GameState>((set) => ({
     pvePickups: {},
     pvePickupReceipts: [],
     gameStatus: "idle",
+    flightLoss: null,
     endTime: null,
     killLog: [],
     paused: false,

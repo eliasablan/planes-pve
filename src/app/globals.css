@@ -157,6 +157,11 @@ html {
 @media (prefers-reduced-motion: no-preference) {
   .flight-entry { animation: flight-entry 240ms ease-out both; }
   .countdown-digit { animation: countdown 280ms ease-out both; }
+  .flight-end {
+    animation: impact 480ms ease-out both;
+  }
+  .flight-end .debrief { animation: flight-entry 340ms 140ms ease-out both; }
+  .flight-end[data-loss="crash"] .debrief { animation: crash 460ms ease-out both; }
 }
 
 @keyframes flight-entry {
@@ -167,4 +172,16 @@ html {
 @keyframes countdown {
   from { opacity: .4; transform: scale(1.22); }
   to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes impact {
+  from { box-shadow: inset 0 0 24vmin rgb(255 77 61 / 0.55); }
+  to { box-shadow: inset 0 0 0 transparent; }
+}
+
+@keyframes crash {
+  0% { opacity: 0; transform: translateY(-18px) rotate(-0.6deg); }
+  45% { opacity: 1; transform: translateY(4px) rotate(0.25deg); }
+  70% { transform: translateY(-2px); }
+  100% { transform: none; }
 }

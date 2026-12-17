@@ -25,18 +25,21 @@ export function GameOver({
   onRestart: () => void;
   onExit?: () => void;
 }) {
-  const { score, localKills, wave, startTime, endTime } = useGameStore(useShallow(state => ({
-    score: state.score, localKills: state.localKills, wave: state.wave, startTime: state.startTime, endTime: state.endTime,
+  const { score, localKills, wave, startTime, endTime, flightLoss } = useGameStore(useShallow(state => ({
+    score: state.score, localKills: state.localKills, wave: state.wave, startTime: state.startTime, endTime: state.endTime, flightLoss: state.flightLoss,
   })));
   const [session] = useState(getCurrentRunSession);
   const sync = useSyncExternalStore(session?.subscribe ?? emptySubscribe, session?.getSnapshot ?? getNoSession, getNoSession);
-  const { data: scores } = useQuery(globalScoreboardQuery);
+  const { data: scores, error: rankingError } = useQuery(globalScoreboardQuery);
   const queryClient = useQueryClient();
   const saveScore = useMutation(saveArcadeNameMutation(queryClient, session));
   const [name, setName] = useState("ACE");
   const [nameLocked, setNameLocked] = useState(false);
   const savedScoreId = saveScore.data?.runId;
   const durationMs = Math.max(0, (endTime ?? startTime ?? 0) - (startTime ?? endTime ?? 0));
+  const seconds = Math.floor(durationMs / 1000);
+  const flightTime = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":");
+  const loss = flightLoss === "crash" ? "Aircraft crashed" : flightLoss === "boundary" ? "Lost outside combat zone" : flightLoss === "enemy" ? "Shot down" : "Aircraft destroyed";
   const run = { score, wave, kills: localKills, durationMs };
   const qualifies = !savedScoreId && scores !== undefined && (nameLocked || qualifiesForScoreboard(run, scores));
   const normalizedName = normalizeArcadeName(name);
@@ -54,37 +57,32 @@ export function GameOver({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/85 p-4 text-wf-ink sm:p-6">
-      <div className="wf-frame relative my-auto w-full max-w-[1600px] shrink-0 bg-black/90 p-6 sm:p-8">
+    <div data-loss={flightLoss} className="flight-end fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/85 p-4 text-wf-ink sm:p-6">
+      <div className="wf-frame debrief relative my-auto w-full max-w-6xl shrink-0 bg-black/90 p-4 sm:p-7">
         <div className="grid gap-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-center">
           <div>
-            <div className="mb-7 border-b border-wf-hair pb-6">
-              <h2 className="text-5xl font-light leading-none sm:text-7xl">
-                Run ended <span className="text-[0.4em] font-normal text-wf-danger">{"// Aircraft destroyed"}</span>
-              </h2>
-            </div>
+            <header className="mb-5 border-b border-wf-hair pb-5">
+              <p className="mb-2 text-sm font-semibold uppercase tracking-widest text-wf-danger">{loss}</p>
+              <h2 className="text-5xl font-light leading-none sm:text-6xl">Flight report</h2>
+            </header>
 
-            <dl className="grid gap-3 sm:grid-cols-3">
-              <Debrief label="SCORE" value={score.toString().padStart(6, "0")} />
-              <Debrief label="WAVE_REACHED" value={wave.toString().padStart(2, "0")} />
-              <Debrief label="KILLS" value={localKills.toString().padStart(2, "0")} />
+            <dl className="grid grid-cols-2 gap-3">
+              <Debrief label="Score" value={score.toString().padStart(6, "0")} />
+              <Debrief label="Flight time" value={flightTime} />
+              <Debrief label="Wave reached" value={wave.toString().padStart(2, "0")} />
+              <Debrief label="Kills" value={localKills.toString().padStart(2, "0")} />
             </dl>
 
-            <section className="wf-frame mt-6 p-4">
-              <h3 className="text-sm font-medium">GLOBAL_SCOREBOARD</h3>
-              <p className="mb-5 mt-1 text-xs leading-5 text-wf-dim">
-                Save your arcade name to share this run across devices.
-              </p>
-
-              {sync.status === "error" ? <div role="alert" className="mb-4 space-y-2 text-xs text-wf-danger">
+            <section className="mt-5 border-t border-wf-hair pt-4">
+              {sync.status === "error" ? <div role="alert" className="mb-4 space-y-2 text-sm text-wf-danger">
                 <p>{sync.error}</p>
                 {session && <button className="wf-button px-3 py-2" onClick={() => { void session.sync().catch(() => {}); }}>Retry run sync</button>}
-              </div> : sync.status !== "synced" ? <p role="status" className="mb-4 text-xs text-wf-dim">Recording run… You can keep playing.</p> : null}
+              </div> : sync.status !== "synced" ? <p role="status" className="mb-4 text-sm text-wf-dim">Recording your flight…</p> : null}
 
               {qualifies ? (
                 <div className="space-y-3">
-                  <label className="block text-[11px] font-medium text-wf-dim" htmlFor="arcade-name">
-                    ARCADE_NAME
+                  <label className="block text-sm font-medium text-wf-dim" htmlFor="arcade-name">
+                    Enter your pilot name for the global top 10
                   </label>
                   <div className="flex gap-2">
                     <input
@@ -105,18 +103,19 @@ export function GameOver({
                       {saveScore.isPending ? "Saving…" : nameLocked ? "Retry save" : "Save score"}
                     </button>
                   </div>
-                  <p className="text-[11px] text-wf-dim">3–12 letters or numbers</p>
-                  {saveScore.error ? <p role="alert" className="text-xs text-wf-danger">{saveScore.error.message}</p> : null}
+                  <p className="text-sm text-wf-dim">3–12 letters or numbers</p>
+                  {saveScore.error ? <p role="alert" className="text-sm text-wf-danger">{saveScore.error.message}</p> : null}
                 </div>
               ) : (
                 <p className="text-sm leading-6 text-wf-dim">
                   {savedScoreId ? (saveScore.data?.inTopTen ? "Score saved to the global top 10." : "Score saved. Other runs have moved ahead in the top 10.") :
-                    scores === undefined ? "Waiting for the global ranking…" : "This run did not enter the global top 10."}
+                    score === 0 ? "Shoot down an enemy to earn your first points." :
+                    scores === undefined ? (rankingError ? "Leaderboard unavailable." : "Checking your rank…") : "This run did not enter the global top 10."}
                 </p>
               )}
             </section>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <button
                 onClick={onRestart}
                 className="inline-flex h-14 flex-1 items-center justify-center gap-3 bg-wf-ink px-5 text-base font-semibold text-black transition hover:bg-white"
@@ -133,7 +132,7 @@ export function GameOver({
             </div>
           </div>
           <section className="min-w-0" aria-label="Global top 10">
-            <h3 className="mb-4 text-sm font-medium">GLOBAL_TOP_10</h3>
+            <h3 className="mb-4 text-xl font-medium">Global top 10</h3>
             <GlobalScoreboardPanel highlightId={savedScoreId} compact />
           </section>
         </div>
@@ -144,9 +143,9 @@ export function GameOver({
 
 function Debrief({ label, value }: { label: string; value: string }) {
   return (
-    <div className="wf-frame p-4">
-      <dt className="text-[11px] font-medium text-wf-dim">{label}</dt>
-      <dd className="mt-1 text-4xl font-light leading-none">{value}</dd>
+    <div className="wf-frame px-3 py-2.5">
+      <dt className="text-sm font-medium text-wf-dim">{label}</dt>
+      <dd className="mt-1 text-2xl font-light leading-none tabular-nums sm:text-3xl">{value}</dd>
     </div>
   );
 }

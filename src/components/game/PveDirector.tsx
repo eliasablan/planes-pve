@@ -118,10 +118,10 @@ function EnemyHealthBar({ ratio, color }: { ratio: number; color: string }) {
   );
 }
 
-const EXPLOSION_DURATION_MS = 1600;
+export const EXPLOSION_DURATION_MS = 1600;
 const DEBRIS_COUNT = 10;
 
-function Explosion({ explosion }: { explosion: PveExplosion }) {
+export function Explosion({ explosion }: { explosion: PveExplosion }) {
   const groupRef = useRef<THREE.Group>(null);
   const flashRef = useRef<THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>>(null);
   const fireRef = useRef<THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>>(null);

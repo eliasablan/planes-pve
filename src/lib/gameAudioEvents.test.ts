@@ -21,6 +21,7 @@ describe("audio follows committed gameplay events", () => {
     applyLocalDamage(5, "enemy");
     applyLocalDamage(5, "enemy");
     expect(play.mock.calls.map(([event]: Parameters<typeof audio.playGameSound>) => event.type)).toEqual(["enemy-hit", "enemy-hit", "enemy-fatal"]);
+    expect(useGameStore.getState().flightLoss).toBe("enemy");
     expect(statuses).toEqual(["playing", "playing", "playing"]);
     expect(useGameStore.getState().hp).toBe(0);
     expect(useGameStore.getState().gameStatus).toBe("finished");
@@ -30,7 +31,15 @@ describe("audio follows committed gameplay events", () => {
     applyLocalDamage(20);
     applyLocalDamage(0, "enemy");
     eliminateLocalPlayer();
+    expect(useGameStore.getState().flightLoss).toBe("crash");
     expect(play).not.toHaveBeenCalled();
+  });
+
+  test("fatal boundary damage is cleared on restart", () => {
+    applyLocalDamage(100);
+    expect(useGameStore.getState().flightLoss).toBe("boundary");
+    useGameStore.getState().resetGame();
+    expect(useGameStore.getState().flightLoss).toBeNull();
   });
 
   test("pickup feedback follows actual gains and ignores duplicate collection", () => {
