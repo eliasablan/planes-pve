@@ -26,7 +26,7 @@ export default function DocumentationPage() {
           ["W / S", "Throttle up / down", "Adjust engine power."], ["A / D", "Roll left / right", "Bank the aircraft."],
           ["↑ / ↓", "Pitch", "Control the nose vertically."], ["← / →", "Yaw", "Turn the nose left or right."],
           ["Click / Space", "Fire", "Hold to keep firing the selected weapon."], ["1 / 2", "Gun / missile", "Select your weapon."],
-          ["Shift", "Air brake", "Hold to slow down."], ["O", "Mouse steering", "Toggle mouse steering to use keyboard flight controls."],
+          ["Shift", "Brake / precise aim", "Hold to brake and aim more precisely. Release to keep your current speed, even at a full stop. Press W to accelerate again."], ["O", "Mouse steering", "Toggle mouse steering to use keyboard flight controls."],
           ["M", "Radar size", "Cycle the radar through four sizes."],
           ["P / Esc", "Pause", "Freeze the run and open the briefing: objective, enemies, supplies and controls."],
         ]} />

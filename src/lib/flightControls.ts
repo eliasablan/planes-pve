@@ -6,7 +6,7 @@ export const FLIGHT_CONTROLS: { keys: string[]; label: string }[] = [
   { keys: ["↑", "↓", "←", "→"], label: "Pitch / yaw" },
   { keys: ["Click", "Space"], label: "Fire" },
   { keys: ["1", "2"], label: "Gun / missile" },
-  { keys: ["Shift"], label: "Air brake" },
+  { keys: ["Shift"], label: "Brake / precise aim" },
   { keys: ["O"], label: "Mouse steering" },
   { keys: ["M"], label: "Radar size" },
   { keys: ["P", "Esc"], label: "Pause" },

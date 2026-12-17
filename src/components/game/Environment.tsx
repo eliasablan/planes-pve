@@ -1,33 +1,38 @@
 "use client";
 
-import { Sky } from "@react-three/drei";
+import { SkyIslands } from "./SkyIslands";
+import { NightSky, HORIZON } from "./NightSky";
 import { RigidBody, TrimeshCollider } from "@react-three/rapier";
-import { useFrame } from "@react-three/fiber";
+import { useLoader } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useGameStore } from "@/store/useGameStore";
+
 import { WORLD_TOPOLOGY } from "@/lib/worldTopology";
 import { buildTerrainMesh } from "@/lib/terrainHeight";
 import { generateScatter, type ScatterItem } from "@/lib/terrainScatter";
 
-// Matches the Sky shader's horizon tint so distant terrain and ocean blend into it.
-const HORIZON_COLOR = "#cfdfea";
-
 export function Environment() {
+  const map = useLoader(THREE.TextureLoader, "/assets/game/textures/terrain/rocky-terrain.webp");
+  const cliff = useMemo(() => {
+    const texture = map.clone();
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 4;
+    return texture;
+  }, [map]);
+  useLayoutEffect(() => () => cliff.dispose(), [cliff]);
   const scatter = useMemo(() => generateScatter(), []);
   const terrain = useMemo(() => buildTerrainMesh(), []);
 
   return (
     <>
-      <color attach="background" args={[HORIZON_COLOR]} />
-      <Sky distance={450000} sunPosition={[80, 120, 35]} turbidity={6} rayleigh={1.4} mieCoefficient={0.004} />
-
-      <ambientLight intensity={0.52} color="#b9d8ff" />
-      <hemisphereLight args={["#bfe7ff", "#264f38", 0.85]} />
-      {/* Same sun direction as before, moved out so the shadow depth range (near/far) spans the whole relief. */}
+      <color attach="background" args={[HORIZON]} />
+      <NightSky />
+      <hemisphereLight args={["#bddcff", "#506294", 1.25]} />
+      <directionalLight color="#9abaff" position={[400, 350, 700]} intensity={0.75} />
       <directionalLight
-        position={[800, 1600, 600]}
-        intensity={2.15}
+        position={[-800, 880, -1630]}
+        color="#b4eaff"
+        intensity={2.5}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={0.0001}
@@ -40,85 +45,62 @@ export function Environment() {
         shadow-camera-far={3300}
       />
 
-      <OceanSurface />
-
       {/* The collider reuses the rendered surface's buffers, so lethal ground matches what the pilot sees. */}
       <RigidBody type="fixed" colliders={false} name="ground">
         <TrimeshCollider args={[terrain.positions, terrain.indices]} />
         <TerrainSurface positions={terrain.positions} indices={terrain.indices} />
       </RigidBody>
 
+      <SkyIslands texture={cliff} />
       <NatureScatter items={scatter} />
-      <CloudLayer />
-      <fog attach="fog" args={[HORIZON_COLOR, 650, 3900]} />
+      <fog attach="fog" args={[HORIZON, 420, 3000]} />
     </>
   );
 }
 
 function TerrainSurface({ positions, indices }: { positions: Float32Array; indices: Uint32Array }) {
-  const detailTexture = useMemo(() => createTerrainTexture(["#e9eae4", "#cfd3c6", "#f7f7f1", "#b9beb0"], 220), []);
+  const texture = useLoader(THREE.TextureLoader, "/assets/game/textures/terrain/rocky-terrain.webp");
+  const detailTexture = useMemo(() => {
+    const map = texture.clone();
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(28, 28);
+    map.anisotropy = 4;
+    return map;
+  }, [texture]);
+  useLayoutEffect(() => () => detailTexture.dispose(), [detailTexture]);
   const geometry = useMemo(() => createTerrainGeometry(positions, indices), [indices, positions]);
-
-  useMemo(() => {
-    configureTiledTexture(detailTexture, 90);
-  }, [detailTexture]);
 
   return (
     <mesh geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial map={detailTexture} vertexColors roughness={0.93} metalness={0} />
+      <meshStandardMaterial map={detailTexture} bumpMap={detailTexture} bumpScale={0.55}
+        vertexColors roughness={0.93} onBeforeCompile={addContours} />
     </mesh>
   );
 }
 
-function OceanSurface() {
-  const materialRef = useRef<THREE.MeshStandardMaterial>(null);
-  const waterTexture = useMemo(() => createWaterTexture(), []);
-
-  useMemo(() => {
-    configureTiledTexture(waterTexture, 132);
-  }, [waterTexture]);
-
-  useFrame((_, delta) => {
-    if (useGameStore.getState().paused) return;
-    const map = materialRef.current?.map;
-    if (map) {
-      map.offset.x += delta * 0.018;
-      map.offset.y += delta * 0.011;
-    }
-    if (materialRef.current) {
-      materialRef.current.roughness = 0.28 + Math.sin(Date.now() * 0.001) * 0.04;
-    }
-  });
-
-  return (
-    <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WORLD_TOPOLOGY.seaLevel, 0]} receiveShadow>
-        <planeGeometry args={[30000, 30000, 1, 1]} />
-        <meshStandardMaterial
-          ref={materialRef}
-          map={waterTexture}
-          color={WORLD_TOPOLOGY.oceanColor}
-          roughness={0.28}
-          metalness={0.12}
-        />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WORLD_TOPOLOGY.seaLevel + 0.06, 0]}>
-        <ringGeometry args={[WORLD_TOPOLOGY.coastRadius + 18, WORLD_TOPOLOGY.coastRadius + 58, 160]} />
-        <meshBasicMaterial
-          color="#caf0f8"
-          transparent
-          opacity={0.18}
-          side={THREE.DoubleSide}
-          depthWrite={false}
-          {...layerOffset(1)}
-        />
-      </mesh>
-    </group>
+// Draw survey marks directly on the lit heightfield to avoid a second mesh and z-fighting.
+function addContours(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.vertexShader = "varying vec3 terrain;\n" + shader.vertexShader.replace(
+    "#include <begin_vertex>", "#include <begin_vertex>\nterrain = position;",
+  );
+  shader.fragmentShader = "varying vec3 terrain;\n" + shader.fragmentShader.replace(
+    "#include <opaque_fragment>", `
+      float height = terrain.y - (${WORLD_TOPOLOGY.seaLevel.toFixed(1)});
+      float width = max(.16, fwidth(height));
+      float line = abs(fract(height / 16. + .5) - .5)*16.;
+      float contour = (1.-smoothstep(0.,width,line))*min(1.,.55/width);
+      vec2 grid = terrain.xz/21.;
+      float pixel = max(.01,length(fwidth(grid)));
+      float dotMask = 1.-smoothstep(0.,pixel+.033,length(fract(grid+.5)-.5));
+      outgoingLight += vec3(.035,.32,.50) * (contour*.48 + dotMask*min(1.,.07/pixel));
+      outgoingLight += vec3(.02,.53,.85)*exp(-abs(height)*.95);
+      #include <opaque_fragment>
+    `,
   );
 }
 
-const TREE_TINTS = ["#3a7d44", "#4a8c3f", "#2f6b3a", "#5b9446"];
-const PINE_TINTS = ["#1b4332", "#24553a", "#173d2c", "#2d5e3e"];
+const TREE_TINTS = ["#144752", "#185259", "#154052", "#215968"];
+const PINE_TINTS = ["#112939", "#163548", "#102533", "#173b42"];
 const ROCK_TINTS = ["#6b706a", "#7d7a70", "#5c625d", "#8a877c"];
 
 // One instanced mesh per part keeps vegetation at a handful of draw calls; geometries are unit-sized
@@ -201,146 +183,6 @@ function placeInstances(
   mesh.computeBoundingSphere();
 }
 
-function CloudLayer() {
-  const groupRef = useRef<THREE.Group>(null);
-
-  useFrame((_, delta) => {
-    if (useGameStore.getState().paused) return;
-    if (groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.006;
-    }
-  });
-
-  const clouds = useMemo(() => {
-    return Array.from({ length: 26 }, (_, index) => {
-      const angle = seededNoise(index, 81) * Math.PI * 2;
-      const radius = 650 + seededNoise(index, 82) * 2600;
-      return {
-        position: [Math.cos(angle) * radius, 520 + seededNoise(index, 83) * 280, Math.sin(angle) * radius] as [
-          number,
-          number,
-          number,
-        ],
-        scale: 24 + seededNoise(index, 84) * 52,
-        rotation: seededNoise(index, 85) * Math.PI,
-      };
-    });
-  }, []);
-
-  return (
-    <group ref={groupRef}>
-      {clouds.map((cloud, index) => (
-        <CloudPuff key={index} position={cloud.position} rotation={cloud.rotation} scale={cloud.scale} seed={index} />
-      ))}
-    </group>
-  );
-}
-
-function CloudPuff({
-  position,
-  rotation,
-  scale,
-  seed,
-}: {
-  position: [number, number, number];
-  rotation: number;
-  scale: number;
-  seed: number;
-}) {
-  const puffs = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, index) => ({
-        position: [
-          (seededNoise(seed * 10 + index, 91) - 0.5) * 2.8,
-          (seededNoise(seed * 10 + index, 92) - 0.35) * 0.65,
-          (seededNoise(seed * 10 + index, 93) - 0.5) * 1.2,
-        ] as [number, number, number],
-        scale: [
-          0.72 + seededNoise(seed * 10 + index, 94) * 0.9,
-          0.42 + seededNoise(seed * 10 + index, 95) * 0.46,
-          0.58 + seededNoise(seed * 10 + index, 96) * 0.72,
-        ] as [number, number, number],
-        color: index % 3 === 0 ? "#ffffff" : index % 3 === 1 ? "#edf6ff" : "#dceeff",
-        opacity: 0.38 + seededNoise(seed * 10 + index, 97) * 0.3,
-      })),
-    [seed],
-  );
-
-  return (
-    <group position={position} rotation={[0, rotation, 0]} scale={scale}>
-      {puffs.map((puff, index) => (
-        <mesh key={index} position={puff.position} scale={puff.scale}>
-          <sphereGeometry args={[1, 12, 8]} />
-          <meshStandardMaterial
-            color={puff.color}
-            emissive="#ffffff"
-            emissiveIntensity={0.42}
-            roughness={1}
-            transparent
-            opacity={puff.opacity}
-            depthWrite={false}
-          />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-function createTerrainTexture(colors: string[], flecks: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return new THREE.CanvasTexture(canvas);
-
-  // Flat base: a gradient here shows up as a checkerboard once the texture repeats.
-  ctx.fillStyle = colors[0];
-  ctx.fillRect(0, 0, 256, 256);
-
-  for (let i = 0; i < flecks; i++) {
-    const x = seededNoise(i, 11) * 256;
-    const y = seededNoise(i, 12) * 256;
-    const size = 1 + seededNoise(i, 13) * 5;
-    ctx.globalAlpha = 0.16 + seededNoise(i, 14) * 0.22;
-    ctx.fillStyle = colors[Math.floor(seededNoise(i, 15) * colors.length)];
-    // Draw wrapped copies so flecks crossing an edge stay seamless.
-    for (const [ox, oy] of [[0, 0], [-256, 0], [256, 0], [0, -256], [0, 256]]) {
-      ctx.beginPath();
-      ctx.ellipse(x + ox, y + oy, size * 1.8, size, seededNoise(i, 16) * Math.PI, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  ctx.globalAlpha = 1;
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-function createWaterTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return new THREE.CanvasTexture(canvas);
-
-  ctx.fillStyle = "#cfeaf5";
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 42; i++) {
-    ctx.strokeStyle = i % 2 === 0 ? "rgba(255, 255, 255, 0.55)" : "rgba(120, 180, 210, 0.4)";
-    ctx.lineWidth = 1 + seededNoise(i, 22) * 2.2;
-    ctx.beginPath();
-    const y = seededNoise(i, 23) * 256;
-    ctx.moveTo(-20, y);
-    ctx.bezierCurveTo(60, y - 18, 130, y + 18, 276, y - 8);
-    ctx.stroke();
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 // Colour by height and slope: wet sand, beach, meadow, forest floor, bare rock on steep or high
 // ground and pale caps on the crests. A neutral detail texture breaks up the large faces.
 function createTerrainGeometry(positions: Float32Array, indices: Uint32Array) {
@@ -355,14 +197,14 @@ function createTerrainGeometry(positions: Float32Array, indices: Uint32Array) {
   const colors = new Float32Array(count * 3);
   const normals = geometry.getAttribute("normal");
   const palette = {
-    wetSand: new THREE.Color("#a99766"),
-    sand: new THREE.Color("#dcc994"),
-    meadow: new THREE.Color("#6aa451"),
-    grass: new THREE.Color("#4b8a45"),
-    forest: new THREE.Color("#35693a"),
-    rock: new THREE.Color("#77746a"),
-    highRock: new THREE.Color("#9c998f"),
-    cap: new THREE.Color("#e6ebe9"),
+    wetSand: new THREE.Color("#437c99"),
+    sand: new THREE.Color("#7897b3"),
+    meadow: new THREE.Color("#326477"),
+    grass: new THREE.Color("#285166"),
+    forest: new THREE.Color("#213850"),
+    rock: new THREE.Color("#4a5876"),
+    highRock: new THREE.Color("#778ca9"),
+    cap: new THREE.Color("#bbd9f4"),
   };
   const color = new THREE.Color();
 
@@ -396,20 +238,6 @@ function createTerrainGeometry(positions: Float32Array, indices: Uint32Array) {
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geometry.computeBoundingSphere();
   return geometry;
-}
-
-// Ground and shore layers are nearly coplanar; at distance the depth buffer can't tell them apart
-// and they z-fight. Polygon offset scales with depth precision, so higher layers always win.
-function layerOffset(layer: number) {
-  return { polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer * 4 };
-}
-
-function configureTiledTexture(texture: THREE.Texture, repeat: number) {
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(repeat, repeat);
-  texture.anisotropy = 4;
-  texture.needsUpdate = true;
 }
 
 function seededNoise(index: number, salt: number) {

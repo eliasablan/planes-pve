@@ -46,12 +46,12 @@ export const ASSET_POLICY = [
 
 export const BUNDLED_ASSET_TARGETS = [
   {
-    name: "Biplane Airplane Plane Low Poly",
-    source: "Pixabay",
-    href: "https://pixabay.com/3d-models/biplane-airplane-plane-low-poly-131/",
-    author: "BlenderTimer / Daniel Roberts",
-    license: "Pixabay Content License",
-    targetPath: "/assets/game/models/airplanes/pixabay-biplane-low-poly-131.glb",
-    notes: "Bundled GLB, 1,122 vertices, no textures, no animations. Used as an integrated portfolio game model, not as a redistributed standalone asset.",
+    name: "Rocky Terrain",
+    source: "Poly Haven",
+    href: "https://polyhaven.com/a/rocky_terrain",
+    author: "Amal Kumar",
+    license: "CC0",
+    targetPath: "/assets/game/textures/terrain/rocky-terrain.webp",
+    notes: "Amal Kumar’s 1K diffuse map, converted to grayscale WebP for surface detail and bump shading.",
   },
 ] as const;

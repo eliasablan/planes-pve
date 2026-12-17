@@ -1,3 +1,4 @@
+import { crossesIsland } from "./skyIslands";
 import { WORLD_TOPOLOGY } from "./worldTopology";
 
 // The island is one deterministic heightfield. `terrainElevation` is the analytic shape used to fill the
@@ -51,6 +52,7 @@ export function hasTerrainLineOfSight(
   from: readonly [number, number, number],
   to: readonly [number, number, number],
 ) {
+  if (crossesIsland(from, to)) return false;
   const cuts = [0, 1];
   // Grid edges and the mesh's x+z diagonals divide the ray into linear surface intervals.
   for (const [start, end] of [[from[0], to[0]], [from[2], to[2]], [from[0] + from[2], to[0] + to[2]]]) {

@@ -1,15 +1,16 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { CollisionEnterPayload, RigidBody, RapierRigidBody } from "@react-three/rapier";
+import { CollisionEnterPayload, CuboidCollider, RigidBody, RapierRigidBody } from "@react-three/rapier";
 import { useRef, useState, useEffect } from "react";
 import * as THREE from "three";
 import { useControls } from "@/hooks/useControls";
 import { PerspectiveCamera, Trail } from "@react-three/drei";
 import { useGameStore } from "@/store/useGameStore";
 import { playGameSound } from "@/lib/gameAudio";
-import { createPveFiring } from "@/lib/pveCombat";
-import { Bullet } from "./Projectiles";
+import { createPveFiring, WEAPONS } from "@/lib/pveCombat";
+import { Projectile, type Shot } from "./Projectiles";
+import { Slipstream } from "./Slipstream";
 import { AirplaneModel } from "./AirplaneModel";
 import { WORLD_TOPOLOGY } from "@/lib/worldTopology";
 import {
@@ -18,8 +19,8 @@ import {
   eliminateLocalPlayer,
 } from "@/lib/combatResolution";
 import {
-  applyFlightForces,
-  applyFlightTorque,
+  applyFlightControls,
+  FLIGHT_MODEL,
   applySpeedCamera,
   getBodySpeed,
   getFlightBasis,
@@ -29,14 +30,13 @@ import {
 
 export function Airplane() {
   const rb = useRef<RapierRigidBody>(null);
-  const propellerRef = useRef<THREE.Group | null>(null);
   const controls = useControls();
   const hp = useGameStore((state) => state.hp);
   const [firing] = useState(() => createPveFiring({ getState: useGameStore.getState, playSound: playGameSound }));
   
-  const [bullets, setBullets] = useState<{ id: string, pos: [number, number, number], rot: [number, number, number, number] }[]>([]);
+  const [shots, setShots] = useState<Shot[]>([]);
   
-  const currentThrottle = useRef(88);
+  const currentThrottle = useRef<number>(FLIGHT_MODEL.cruiseSpeed);
   const spawnTime = useRef(0);
   const invulnerabilityDuration = 3000;
   const lastDamage = useRef(0);
@@ -58,21 +58,15 @@ export function Airplane() {
     const translation = rb.current.translation();
     const basis = getFlightBasis(rotation);
     
-    const currentSpeed = getBodySpeed(rb.current);
-    
     if (translation.y < WORLD_TOPOLOGY.seaLevel + 0.5) {
       eliminateLocalPlayer();
       return;
     }
 
-    currentThrottle.current = nextThrottle(currentThrottle.current, controls, delta);
-    applyFlightForces(rb.current, basis, currentThrottle.current, currentSpeed, delta);
-    applyFlightTorque(rb.current, state.camera, basis, controls, delta);
+    currentThrottle.current = nextThrottle(currentThrottle.current, controls, delta, getBodySpeed(rb.current));
+    applyFlightControls(rb.current, state.camera, basis, controls, currentThrottle.current, delta);
+    const currentSpeed = getBodySpeed(rb.current);
     applySpeedCamera(state.camera, currentSpeed);
-
-    if (propellerRef.current) {
-      propellerRef.current.rotation.z += delta * (currentThrottle.current + currentSpeed);
-    }
 
     // 6. TELEMETRY
     game.publishFlight({
@@ -81,20 +75,26 @@ export function Airplane() {
     });
 
     // 7. TARGET LOCK
+    const now = Date.now();
     const { lock, fired } = firing.update({
-      now: Date.now(),
+      now,
       firing: controls.fire,
       origin: [translation.x, translation.y, translation.z],
       forward: [basis.forward.x, basis.forward.y, basis.forward.z],
     });
     game.setTargetLock(lock);
 
-    // Tracers remain visual feedback for accepted machine-gun shots.
-    const now = Date.now();
-    if (fired === "mg") {
-      const bId = crypto.randomUUID();
-      setBullets((prev) => [...prev, { id: bId, pos: [translation.x, translation.y, translation.z], rot: [rotation.x, rotation.y, rotation.z, rotation.w] }]);
-      setTimeout(() => setBullets((prev) => prev.filter(b => b.id !== bId)), 2000);
+    if (fired) {
+      const origin: Shot["position"] = [translation.x, translation.y, translation.z];
+      const target = lock?.inSolution ? game.pveEnemies[lock.id] : undefined;
+      const direction = target
+        ? new THREE.Vector3(...target.position).sub(new THREE.Vector3(...origin)).normalize()
+        : basis.forward;
+      const shot: Shot = {
+        id: crypto.randomUUID(), position: origin, weapon: fired, direction,
+        range: target && lock ? lock.distance : WEAPONS[fired].range,
+      };
+      setShots(prev => [...prev, shot]);
     }
 
     const distToCenter = Math.sqrt(translation.x * translation.x + translation.z * translation.z);
@@ -113,19 +113,28 @@ export function Airplane() {
 
   return (
     <>
-      <RigidBody ref={rb} colliders="cuboid" position={[0, 250, 0]} linearDamping={0.5} angularDamping={0.5} onCollisionEnter={handleCollision}>
-        <PerspectiveCamera makeDefault position={[0, 1.5, 5]} fov={75} near={1} far={5000} />
+      <RigidBody ref={rb} colliders={false} position={[0, 250, 0]} onCollisionEnter={handleCollision}>
+        {/* Preserve the loaded aircraft's measured flight response independently of cosmetic meshes. */}
+        <CuboidCollider args={[1.32, .25, 1.2]} massProperties={{
+          mass: 7.3572,
+          centerOfMass: { x: 0, y: -.00453, z: -.53714 },
+          principalAngularInertia: { x: 3.98356, y: 5.4923, z: 2.42615 },
+          angularInertiaLocalFrame: { x: .707125, y: .002598, z: -.707079, w: -.002599 },
+        }} />
+        <PerspectiveCamera makeDefault position={[0, 1.5, 5]} fov={75} near={1} far={5000}>
+          <Slipstream />
+        </PerspectiveCamera>
         <group>
           {hp < 75 && (
             <Trail width={1.5} length={8} color={hp < 40 ? "#111" : "#fff"} attenuation={(t) => t * t}>
               <mesh position={[0, 0, 1.2]} />
             </Trail>
           )}
-          <AirplaneModel hp={hp} variant="player" playerColor="#d9e2ec" propellerRef={propellerRef} />
+          <AirplaneModel hp={hp} />
         </group>
       </RigidBody>
-      {bullets.map((b) => (
-        <Bullet key={b.id} position={b.pos} rotation={b.rot} />
+      {shots.map(shot => (
+        <Projectile key={shot.id} shot={shot} onEnd={() => setShots(prev => prev.filter(s => s.id !== shot.id))} />
       ))}
     </>
   );

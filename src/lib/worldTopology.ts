@@ -1,4 +1,4 @@
-// Scale reference: the GLB player biplane spans 2.6 units (≈7 m at the HUD's speed scale, 1 u ≈ 2.8 m).
+// Scale reference: the player jet spans 2.6 units (≈7 m at the HUD's speed scale, 1 u ≈ 2.8 m).
 // Trees, rocks and relief are sized against that span; see docs/plans/2026-10-24-relieve-continuidad.md.
 export const WORLD_TOPOLOGY = {
   // Mean radius where grass gives way to the beach, and mean shoreline radius (terrain meets the sea).

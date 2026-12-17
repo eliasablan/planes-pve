@@ -19,7 +19,7 @@ export type PveFiringState = {
   damagePveEnemy: (id: string, damage: number) => void;
 };
 
-const WEAPONS = {
+export const WEAPONS = {
   mg: { range: 780, minDot: 0.982, damage: 12, intervalMs: 150 },
   missile: { range: 1200, minDot: 0.94, damage: 80, intervalMs: 2000 },
 } as const;

@@ -11,7 +11,7 @@ export default function AssetRecordPage() {
   return (
     <DocumentationShell page="assets" title="Asset record" intro="Credits, sources and intake rules for Skybound Survival. This is a portfolio project; CC0 is the preferred source for third-party files." sections={sections}>
       <GuideSection id="bundled" title="Bundled third-party assets">
-        <p>One aircraft model is currently bundled with the game.</p>
+        <p>The aircraft, ocean, sky and supply models are generated in code. The island uses a scanned surface texture.</p>
         {BUNDLED_ASSET_TARGETS.map((asset) => (
           <div key={asset.name} className="space-y-3 border-l border-wf-ink pl-5">
             <h3 className="text-xl font-medium text-wf-ink"><a href={asset.href} target="_blank" rel="noopener noreferrer">{asset.name}</a></h3>

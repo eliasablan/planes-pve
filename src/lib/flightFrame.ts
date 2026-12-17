@@ -1,16 +1,20 @@
 import { PerspectiveCamera } from "three";
 import * as THREE from "three";
-import { RapierRigidBody, vec3 } from "@react-three/rapier";
-import { Controls } from "@/hooks/useControls";
+import type { RapierRigidBody } from "@react-three/rapier";
+import type { Controls } from "@/hooks/useControls";
 import { sampleTerrainHeight } from "@/lib/terrainHeight";
 import { WORLD_TOPOLOGY } from "@/lib/worldTopology";
 
 export const FLIGHT_MODEL = {
-  maxThrust: 118,
-  gravity: 9.81,
-  stallSpeed: 12,
-  rotationSpeed: 5.2,
-  drag: 0.998,
+  cruiseSpeed: 36,
+  maxSpeed: 104,
+  minSpeed: 15,
+  stopThreshold: .05,
+  brakeMouseSensitivity: .32,
+  // Angular velocities in radians per second.
+  pitchRate: 2.2,
+  yawRate: 1.9,
+  rollRate: 3.8,
 } as const;
 
 export type FlightBasis = {
@@ -36,70 +40,90 @@ export function getBodySpeed(rb: RapierRigidBody) {
   return Math.sqrt(linVel.x ** 2 + linVel.y ** 2 + linVel.z ** 2);
 }
 
-export function nextThrottle(currentThrottle: number, controls: Controls, delta: number) {
-  let throttle = currentThrottle;
-  if (controls.throttleUp) throttle = Math.min(throttle + delta * 58, FLIGHT_MODEL.maxThrust);
-  if (controls.throttleDown) throttle = Math.max(throttle - delta * 32, 18);
-  if (controls.brake) throttle = Math.max(throttle - delta * 58, 8);
-  return throttle;
+// Exponential response keeps steering and braking consistent across frame rates.
+function response(rate: number, delta: number) {
+  return 1 - Math.exp(-rate * delta);
 }
 
-export function applyFlightForces(
-  rb: RapierRigidBody,
-  basis: FlightBasis,
-  throttle: number,
-  currentSpeed: number,
-  delta: number
+export function nextThrottle(speedSetting: number, controls: Controls, delta: number, currentSpeed: number) {
+  // Brake from actual velocity and store the result, including partial stops.
+  if (controls.brake) {
+    const reduced = currentSpeed * Math.exp(-13 * delta);
+    return reduced < FLIGHT_MODEL.stopThreshold ? 0 : reduced;
+  }
+  const input = Number(controls.throttleUp) - Number(controls.throttleDown);
+  return THREE.MathUtils.clamp(speedSetting + input * 310 * delta,
+    Math.min(speedSetting, FLIGHT_MODEL.minSpeed), FLIGHT_MODEL.maxSpeed);
+}
+
+export function flightVelocity(
+  velocity: THREE.Vector3,
+  forward: THREE.Vector3,
+  speedSetting: number,
+  braking: boolean,
+  delta: number,
 ) {
-  const gravityInfluence = -basis.forward.y * FLIGHT_MODEL.gravity * 1.1;
-  const totalForwardThrust = throttle * 1.7 + gravityInfluence;
-  rb.applyImpulse(vec3(basis.forward).multiplyScalar(totalForwardThrust * delta), true);
+  const speed = velocity.length();
+  const rate = speedSetting < speed ? 9 : 7.5;
+  const nextSpeed = braking ? speedSetting : THREE.MathUtils.lerp(speed, speedSetting, response(rate, delta));
+  if (nextSpeed === 0) return velocity.set(0, 0, 0);
 
-  const liftFactor = Math.min(currentSpeed / FLIGHT_MODEL.stallSpeed, 1.1);
-  const liftForce = new THREE.Vector3(0, FLIGHT_MODEL.gravity, 0).multiplyScalar(liftFactor);
-  const weightForce = new THREE.Vector3(0, -FLIGHT_MODEL.gravity, 0);
-  rb.applyImpulse(vec3(liftForce.add(weightForce)).multiplyScalar(delta), true);
-
-  rb.setLinvel(vec3(rb.linvel()).multiplyScalar(FLIGHT_MODEL.drag), true);
+  // Redirect momentum separately from thrust so hard turns keep their speed.
+  velocity.normalize().lerp(forward, response(14, delta));
+  if (velocity.lengthSq() < 1e-8) velocity.copy(forward);
+  return velocity.setLength(nextSpeed);
 }
 
-export function applyFlightTorque(
+function mouseSensitivity(controls: Controls) {
+  if (!controls.mouseControlEnabled) return 0;
+  return controls.brake ? FLIGHT_MODEL.brakeMouseSensitivity : 1;
+}
+
+export function flightRotation(
+  angularVelocity: THREE.Vector3,
+  basis: FlightBasis,
+  controls: Controls,
+  delta: number,
+) {
+  // Scale after the response curve so precision mode preserves its shape.
+  const sensitivity = mouseSensitivity(controls);
+  const steer = (value: number) => value * (.4 + .6 * Math.abs(value)) * sensitivity;
+  const axis = (positive: boolean, negative: boolean, mouse = 0) =>
+    THREE.MathUtils.clamp(Number(positive) - Number(negative) - steer(mouse), -1, 1);
+  const target = basis.right.clone()
+    .multiplyScalar(axis(controls.pitchUp, controls.pitchDown, controls.mouseY) * FLIGHT_MODEL.pitchRate)
+    .addScaledVector(basis.up, axis(controls.yawLeft, controls.yawRight, controls.mouseX) * FLIGHT_MODEL.yawRate)
+    .addScaledVector(basis.forward, axis(controls.rollRight, controls.rollLeft) * FLIGHT_MODEL.rollRate);
+  return angularVelocity.lerp(target, response(target.lengthSq() ? 16 : 24, delta));
+}
+
+export function applyFlightControls(
   rb: RapierRigidBody,
   camera: THREE.Camera,
   basis: FlightBasis,
   controls: Controls,
-  delta: number
+  speedSetting: number,
+  delta: number,
 ) {
-  const torque = new THREE.Vector3(0, 0, 0);
+  const linear = new THREE.Vector3().copy(rb.linvel());
+  const angular = new THREE.Vector3().copy(rb.angvel());
+  rb.setLinvel(flightVelocity(linear, basis.forward, speedSetting, controls.brake, delta), true);
+  rb.setAngvel(flightRotation(angular, basis, controls, delta), true);
 
-  if (controls.mouseControlEnabled) {
-    const targetMousePitch = -controls.mouseY * FLIGHT_MODEL.rotationSpeed * 1.85;
-    const targetMouseYaw = -controls.mouseX * FLIGHT_MODEL.rotationSpeed * 1.35;
-    torque.add(basis.right.clone().multiplyScalar(targetMousePitch * delta));
-    torque.add(basis.up.clone().multiplyScalar(targetMouseYaw * delta));
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, controls.mouseX * 3, 0.08);
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, 2.0 - controls.mouseY, 0.08);
-  } else {
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, 0.05);
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, 2.0, 0.05);
-  }
-
-  if (controls.pitchUp) torque.add(basis.right.clone().multiplyScalar(FLIGHT_MODEL.rotationSpeed * 1.2 * delta));
-  if (controls.pitchDown) torque.add(basis.right.clone().multiplyScalar(-FLIGHT_MODEL.rotationSpeed * 1.2 * delta));
-  if (controls.yawLeft) torque.add(basis.up.clone().multiplyScalar(FLIGHT_MODEL.rotationSpeed * 1.05 * delta));
-  if (controls.yawRight) torque.add(basis.up.clone().multiplyScalar(-FLIGHT_MODEL.rotationSpeed * 1.05 * delta));
-  if (controls.rollLeft) torque.add(basis.forward.clone().multiplyScalar(-FLIGHT_MODEL.rotationSpeed * 1.55 * delta));
-  if (controls.rollRight) torque.add(basis.forward.clone().multiplyScalar(FLIGHT_MODEL.rotationSpeed * 1.55 * delta));
-
-  rb.applyTorqueImpulse(vec3(torque), true);
-  rb.setAngvel(vec3(rb.angvel()).multiplyScalar(0.975), true);
+  const sensitivity = mouseSensitivity(controls);
+  const x = controls.mouseX * sensitivity;
+  const y = controls.mouseY * sensitivity;
+  const follow = response(8, delta);
+  camera.position.x = THREE.MathUtils.lerp(camera.position.x, x * 1.5, follow);
+  camera.position.y = THREE.MathUtils.lerp(camera.position.y, 2 - y * .65, follow);
 }
 
 export function applySpeedCamera(camera: THREE.Camera, currentSpeed: number) {
   if (!(camera instanceof PerspectiveCamera)) return;
 
-  const speedFactor = THREE.MathUtils.clamp(currentSpeed / (FLIGHT_MODEL.maxThrust * 1.2), 0, 1);
-  camera.fov = THREE.MathUtils.lerp(75, 95, speedFactor);
+  const speedFactor = THREE.MathUtils.clamp(currentSpeed / FLIGHT_MODEL.maxSpeed, 0, 1);
+  camera.fov = THREE.MathUtils.lerp(68, 102, speedFactor);
+  camera.position.z = 4.65 + speedFactor * .65;
   camera.updateProjectionMatrix();
 }
 

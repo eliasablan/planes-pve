@@ -47,15 +47,11 @@ function EnemyAircraft({ enemy }: { enemy: EnemyState }) {
 
   return (
     <group position={enemy.position} rotation={[0, enemy.heading + Math.PI, 0]} scale={stats.scale}>
-      <AirplaneModel hp={enemy.hp} variant="enemy" playerColor={stats.color} />
+      <AirplaneModel hp={100 * enemy.hp / enemy.maxHp} variant="enemy" playerColor={stats.color} />
       <Text position={[0, 2.6, 0]} fontSize={0.42} color={stats.color} anchorX="center" anchorY="middle">
         {enemy.role.toUpperCase()}
       </Text>
       <EnemyHealthBar ratio={enemy.hp / enemy.maxHp} color={stats.color} />
-      <mesh position={[0, -0.2, 1.8]}>
-        <sphereGeometry args={[0.14, 8, 8]} />
-        <meshStandardMaterial color={stats.color} emissive={stats.color} emissiveIntensity={1.4} />
-      </mesh>
     </group>
   );
 }

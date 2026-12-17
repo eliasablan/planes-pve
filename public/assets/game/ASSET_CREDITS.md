@@ -4,20 +4,24 @@ The public documentation route at `/docs` is the human-facing version of this re
 
 ## Current Bundled Third-Party Assets
 
+- Rocky Terrain
+  - Source: https://polyhaven.com/a/rocky_terrain
+  - Author: Amal Kumar
+  - License: CC0
+  - Downloaded: 2026-12-17
+  - Local path: `/assets/game/textures/terrain/rocky-terrain.webp`
+  - Converted the 1K diffuse JPG to normalized grayscale WebP for color and bump detail.
+- Aircraft, water, sky, nature props, supplies and effects are generated in code.
+
+## Previous aircraft (retired)
+
 - Biplane Airplane Plane Low Poly
   - Source: https://pixabay.com/3d-models/biplane-airplane-plane-low-poly-131/
   - Author: BlenderTimer / Daniel Roberts
   - License: Pixabay Content License
-  - Local path: `/assets/game/models/airplanes/pixabay-biplane-low-poly-131.glb`
+  - Local path: `docs/archive/pixabay-biplane-low-poly-131.glb`
   - Downloaded: 2026-05-27
-  - Notes: GLB, 1,122 vertices, no textures, no animations. Integrated as an in-game aircraft model, not redistributed as a standalone asset pack.
-- Terrain, water, clouds, and nature props are currently generated in code.
-
-## Planned / Optional Assets
-
-| Asset | Source | License | Target path | Notes |
-| --- | --- | --- | --- | --- |
-| Biplane Airplane Plane Low Poly | https://pixabay.com/3d-models/biplane-airplane-plane-low-poly-131/ | Pixabay Content License | `/assets/game/models/airplanes/pixabay-biplane-low-poly-131.glb` | Bundled. GLB, 1,122 vertices, no textures, no animations. |
+  - Notes: GLB, 1,122 vertices, no textures, no animations. Archived outside the public directory.
 
 ## Approved / Review Sources
 

@@ -1,3 +1,4 @@
+import { clearIslandAltitude } from "./skyIslands";
 import * as THREE from "three";
 import type { EnemyRole, EnemyState, PickupKind, PickupState, useGameStore } from "@/store/useGameStore";
 import { getWaveClearBonus, getWaveEnemyCount, INTER_WAVE_DELAY_MS, ROLE_STATS } from "./pveRules";
@@ -98,7 +99,7 @@ export function createWaveProgression({ getState, applyDamage }: {
           const speedScale = distance > preferredRange ? 1 : -0.12;
           position.add(desired.multiplyScalar(stats.speed * speedScale * delta));
           position.y = THREE.MathUtils.lerp(position.y, player.y + altitudeOffset(enemy.role, now), 0.018);
-          position.y = Math.max(position.y, minimumAirborneY(position.x, position.z, ENEMY_TERRAIN_CLEARANCE));
+          position.y = clearIslandAltitude(position.x, position.z, position.y, minimumAirborneY(position.x, position.z, ENEMY_TERRAIN_CLEARANCE));
           nextEnemies[enemy.id] = { ...enemy, position: [position.x, position.y, position.z], heading: Math.atan2(desired.x, desired.z) };
 
           if (attack.reloadUntil > 0 && activeNow >= attack.reloadUntil) {
@@ -157,7 +158,7 @@ function createWave(wave: number, state: Pick<WaveState, "localPlayerPosition" |
     return {
       id: `wave-${wave}-${role}-${index}-${crypto.randomUUID().slice(0, 6)}`,
       role,
-      position: [x, Math.max(state.altitude - 5 + (index % 3 - 1) * 24, minimumAirborneY(x, z, ENEMY_TERRAIN_CLEARANCE)), z],
+      position: [x, clearIslandAltitude(x, z, state.altitude - 5 + (index % 3 - 1) * 24, minimumAirborneY(x, z, ENEMY_TERRAIN_CLEARANCE)), z],
       heading: Math.atan2(state.localPlayerPosition[0] - x, state.localPlayerPosition[1] - z),
       hp: stats.hp,
       maxHp: stats.hp,
@@ -174,7 +175,7 @@ function createPickups(wave: number, player: THREE.Vector3, heading: number, kin
     return {
       id: `pickup-${wave}-${kind}-${crypto.randomUUID().slice(0, 6)}`,
       kind,
-      position: [x, Math.max(30, player.y, minimumAirborneY(x, z, PICKUP_TERRAIN_CLEARANCE)), z],
+      position: [x, clearIslandAltitude(x, z, Math.max(30, player.y), minimumAirborneY(x, z, PICKUP_TERRAIN_CLEARANCE)), z],
     };
   });
 }
