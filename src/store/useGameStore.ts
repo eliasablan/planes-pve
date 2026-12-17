@@ -37,6 +37,8 @@ export type PvePickupReceipt = {
 };
 
 const MAX_PICKUP_RECEIPTS = 32;
+const MAX_ACTIVE_PICKUPS = 48;
+const MISSILE_LOADOUT = { missiles: 5, maxMissiles: 8 } as const;
 
 export type PveExplosion = {
   id: string;
@@ -145,8 +147,7 @@ export const useGameStore = create<GameState>((set) => ({
   maxHp: 100,
   ammo: 120,
   maxAmmo: 180,
-  missiles: 3,
-  maxMissiles: 5,
+  ...MISSILE_LOADOUT,
   score: 0,
   localKills: 0,
   wave: 1,
@@ -241,7 +242,8 @@ export const useGameStore = create<GameState>((set) => ({
   spawnPvePickups: (pickups) => set((state) => {
     const pvePickups = { ...state.pvePickups };
     for (const pickup of pickups) pvePickups[pickup.id] = pickup;
-    return { pvePickups };
+    // Keep recent drops available while bounding the number of crates rendered in long runs.
+    return { pvePickups: Object.fromEntries(Object.entries(pvePickups).slice(-MAX_ACTIVE_PICKUPS)) };
   }),
   collectPvePickup: (pickupId) => {
     let collected: { kind: PickupKind; amount: number } | undefined;
@@ -294,7 +296,7 @@ export const useGameStore = create<GameState>((set) => ({
     ...INITIAL_FLIGHT,
     hp: 100,
     ammo: 120,
-    missiles: 3,
+    ...MISSILE_LOADOUT,
     score: 0,
     localKills: 0,
     wave: 1,

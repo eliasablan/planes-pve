@@ -110,8 +110,8 @@ describe("Firing solution and committed shots", () => {
     a.state.selectedWeapon = "mg";
     expect(a.frame({ now: 151 }).fired).toBe("mg");
     a.state.selectedWeapon = "missile";
-    expect(a.frame({ now: 2150 }).fired).toBeNull();
-    expect(a.frame({ now: 2151 }).fired).toBe("missile");
+    expect(a.frame({ now: 950 }).fired).toBeNull();
+    expect(a.frame({ now: 951 }).fired).toBe("missile");
     expect(a.frame({ now: 99_000 }).fired).toBe("missile");
     expect(a.frame({ now: 99_000 }).fired).toBeNull();
     expect(a.state.missiles).toBe(0);

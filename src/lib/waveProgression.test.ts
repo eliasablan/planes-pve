@@ -168,7 +168,7 @@ describe("Wave progression through the frame interface", () => {
     run.step(100);
     expect(state().score).toBe(725);
     const supplyIds = Object.keys(state().pvePickups);
-    expect(supplyIds).toHaveLength(1);
+    expect(supplyIds).toHaveLength(6);
     expect(state().wave).toBe(1);
     run.step(2399);
     expect(state().score).toBe(725);
@@ -187,20 +187,65 @@ describe("Wave progression through the frame interface", () => {
     expect(state().pveEnemies[first.id].position).not.toEqual(first.position);
   });
 
-  test("recovery crates follow the cleared wave and spawn ahead with terrain clearance", () => {
-    for (const [wave, kinds] of [[1, ["ammo"]], [2, ["ammo", "repair"]], [5, ["ammo", "missile"]], [10, ["ammo", "missile", "repair"]]] as const) {
+  test("wave supplies cover the map and multiple altitudes while keeping ammo and repairs nearby", () => {
+    for (let wave = 1; wave <= 30; wave++) {
       useGameStore.setState({ wave, pveEnemies: {}, pvePickups: {}, heading: 90, localPlayerPosition: [600, 0], altitude: 50 });
       const run = scenario();
       clearWave();
       run.step();
       const pickups = Object.values(state().pvePickups);
-      expect(pickups.map(p => p.kind)).toEqual([...kinds]);
-      pickups.forEach((p, index) => {
-        expect(p.position[0]).toBeCloseTo(600 - 200 - index * 100);
-        expect(p.position[2]).toBeCloseTo(0);
+      expect(pickups.map(p => p.kind).sort()).toEqual(["ammo", "ammo", "ammo", "missile", "repair", "repair"]);
+      expect(pickups.some(p => p.position[2] > 170)).toBe(true);
+      expect(pickups.some(p => p.position[2] < -170)).toBe(true);
+      const nearby = pickups.filter(({position: [x,,z]}) => Math.hypot(x - 600, z) < 450);
+      expect(nearby.map(p => p.kind)).toEqual(expect.arrayContaining(["repair", "ammo"]));
+      const heights = pickups.map(p => p.position[1]);
+      expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(300);
+      expect(pickups.some(({position: [x,,z]}) => Math.hypot(x, z) > 3000)).toBe(true);
+      for (const [index, p] of pickups.entries()) {
         expect(p.position[1]).toBeGreaterThanOrEqual(minimumAirborneY(p.position[0], p.position[2], 28));
-      });
+        for (const other of pickups.slice(index + 1)) {
+          expect(Math.hypot(p.position[0] - other.position[0], p.position[2] - other.position[2])).toBeGreaterThan(170);
+        }
+      }
     }
+  });
+
+  test("wave clear and emergency supplies stay inside the warning boundary for outward flight", () => {
+    const limit = WORLD_TOPOLOGY.combatBoundary.warningRadius;
+    for (const bearing of [0, Math.PI / 4, Math.PI, -Math.PI / 2]) {
+      const radius = WORLD_TOPOLOGY.combatBoundary.damageRadius + 250;
+      const x = Math.cos(bearing) * radius;
+      const z = Math.sin(bearing) * radius;
+      useGameStore.setState({
+        ammo: 0, pveEnemies: {}, pvePickups: {}, localPlayerPosition: [x, z],
+        heading: Math.atan2(-x, -z) * 180 / Math.PI,
+      });
+      const run = scenario();
+      run.step(5000);
+      expect(Object.values(state().pvePickups).map(p => p.kind)).toEqual(["ammo"]);
+      clearWave();
+      run.step();
+      const pickups = Object.values(state().pvePickups);
+      expect(pickups).toHaveLength(7);
+      for (const { position: [x, y, z] } of pickups) {
+        expect(Math.hypot(x, z)).toBeLessThan(limit);
+        expect(y).toBeGreaterThanOrEqual(minimumAirborneY(x, z, 28));
+      }
+    }
+  });
+
+  test("long runs keep recent drops and retire the oldest supplies", () => {
+    const run = scenario();
+    const dropIds: string[][] = [];
+    for (let wave = 1; wave <= 10; wave++) {
+      clearWave();
+      run.step();
+      dropIds.push(Object.keys(state().pvePickups).filter(id => id.startsWith(`pickup-${wave}-`)));
+      run.step(2400);
+    }
+    expect(dropIds.every(ids => ids.length === 6)).toBe(true);
+    expect(Object.keys(state().pvePickups)).toEqual(dropIds.slice(2).flat());
   });
 
   for (const renderWhilePaused of [false, true]) {
@@ -231,7 +276,7 @@ describe("Wave progression through the frame interface", () => {
     const crate = Object.values(state().pvePickups)[0];
     expect(crate.kind).toBe("ammo");
     expect(state().ammo).toBe(0);
-    expect(state().missiles).toBe(3);
+    expect(state().missiles).toBe(5);
     run.step(10_000);
     expect(Object.keys(state().pvePickups)).toEqual([crate.id]);
     state().publishFlight({ localPlayerPosition: [crate.position[0], crate.position[2]], altitude: crate.position[1] + 5, groundClearance: 500, speed: 0, pitch: 0, roll: 0, heading: 0 });
@@ -267,9 +312,9 @@ describe("Wave progression through the frame interface", () => {
     run.step(4999);
     clearWave();
     run.step(1);
-    expect(Object.keys(state().pvePickups)).toHaveLength(1);
+    expect(Object.keys(state().pvePickups)).toHaveLength(6);
     run.step(1000);
-    expect(Object.keys(state().pvePickups)).toHaveLength(1);
+    expect(Object.keys(state().pvePickups)).toHaveLength(6);
   });
 
   test("start grace and strict attack intervals exclude paused time", () => {
@@ -409,7 +454,7 @@ describe("Wave progression through the frame interface", () => {
     expect(state().score).toBe(0);
     expect(state().pvePickups).toEqual({});
     expect(Object.keys(state().pveEnemies)).toHaveLength(3);
-    expect([state().hp, state().ammo, state().missiles]).toEqual([100, 120, 3]);
+    expect([state().hp, state().ammo, state().missiles]).toEqual([100, 120, 5]);
   });
 
   test("gameplay results stay acceptable to Worker validation before and after each clear", () => {

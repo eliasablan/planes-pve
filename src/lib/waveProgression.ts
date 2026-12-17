@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { EnemyRole, EnemyState, PickupKind, PickupState, useGameStore } from "@/store/useGameStore";
 import { getWaveClearBonus, getWaveEnemyCount, INTER_WAVE_DELAY_MS, ROLE_STATS } from "./pveRules";
 import { hasTerrainLineOfSight, minimumAirborneY } from "./terrainHeight";
+import { WORLD_TOPOLOGY } from "./worldTopology";
 
 type WaveState = Pick<ReturnType<typeof useGameStore.getState>,
   | "gameStatus" | "hp" | "paused" | "startTime" | "wave" | "ammo"
@@ -18,6 +19,7 @@ const ENEMY_ATTACK_INTERVAL_MS = 2300;
 const EMERGENCY_RESUPPLY_DELAY_MS = 5000;
 const ENEMY_TERRAIN_CLEARANCE = 30;
 const PICKUP_TERRAIN_CLEARANCE = 28;
+const MAP_SUPPLIES: readonly PickupKind[] = ["ammo", "repair", "missile", "ammo"];
 
 /** One instance per run. The frame adapter supplies time; progression owns all gameplay ordering. */
 export function createWaveProgression({ getState, applyDamage }: {
@@ -57,7 +59,7 @@ export function createWaveProgression({ getState, applyDamage }: {
       const needsAmmo = state.ammo === 0 && enemies.length > 0 && !pickups.some(pickup => pickup.kind === "ammo");
       shortageSince = needsAmmo ? shortageSince ?? activeNow : null;
       if (shortageSince !== null && activeNow - shortageSince >= EMERGENCY_RESUPPLY_DELAY_MS) {
-        state.spawnPvePickups(createPickups(state.wave, player, state.heading, ["ammo"]));
+        state.spawnPvePickups([nearbySupply(state.wave, player, state.heading, "ammo")]);
         shortageSince = null;
       }
 
@@ -65,10 +67,7 @@ export function createWaveProgression({ getState, applyDamage }: {
         if (nextWaveAt === null) {
           nextWaveAt = activeNow + INTER_WAVE_DELAY_MS;
           state.addScore(getWaveClearBonus(state.wave));
-          const kinds: PickupKind[] = ["ammo"];
-          if (state.wave % 5 === 0) kinds.push("missile");
-          if (state.wave % 2 === 0) kinds.push("repair");
-          state.spawnPvePickups(createPickups(state.wave, player, state.heading, kinds));
+          state.spawnPvePickups(waveSupplies(state.wave, player, state.heading));
         }
         if (activeNow >= nextWaveAt) {
           const nextWave = state.wave + 1;
@@ -166,18 +165,41 @@ function createWave(wave: number, state: Pick<WaveState, "localPlayerPosition" |
   });
 }
 
-function createPickups(wave: number, player: THREE.Vector3, heading: number, kinds: PickupKind[]): PickupState[] {
-  const bearing = THREE.MathUtils.degToRad(heading);
-  return kinds.map((kind, index) => {
-    const distance = 200 + index * 100;
-    const x = player.x - Math.sin(bearing) * distance;
-    const z = player.z - Math.cos(bearing) * distance;
-    return {
-      id: `pickup-${wave}-${kind}-${crypto.randomUUID().slice(0, 6)}`,
-      kind,
-      position: [x, clearIslandAltitude(x, z, Math.max(30, player.y), minimumAirborneY(x, z, PICKUP_TERRAIN_CLEARANCE)), z],
-    };
+function supply(wave: number, kind: PickupKind, x: number, y: number, z: number): PickupState {
+  const floor = minimumAirborneY(x, z, PICKUP_TERRAIN_CLEARANCE);
+  return {
+    id: `pickup-${wave}-${kind}-${crypto.randomUUID()}`,
+    kind,
+    position: [x, clearIslandAltitude(x, z, y, floor), z],
+  };
+}
+
+function nearbySupply(wave: number, player: THREE.Vector3, heading: number, kind: "ammo" | "repair") {
+  const radius = Math.hypot(player.x, player.z);
+  const limit = WORLD_TOPOLOGY.combatBoundary.warningRadius - 150;
+  const scale = radius > limit ? limit / radius : 1;
+  const bearing = radius + 450 > limit ? Math.atan2(player.x, player.z) : THREE.MathUtils.degToRad(heading);
+  const forward = kind === "ammo" ? 200 : 410;
+  const lift = kind === "ammo" ? 0 : (wave % 2 ? 65 : -65);
+  return supply(wave, kind, player.x * scale - Math.sin(bearing) * forward,
+    player.y + lift, player.z * scale - Math.cos(bearing) * forward);
+}
+
+function waveSupplies(wave: number, player: THREE.Vector3, heading: number) {
+  const drops = [nearbySupply(wave, player, heading, "ammo"), nearbySupply(wave, player, heading, "repair")];
+  // Rotate four sectors by the golden angle each wave. Cycle radius and height
+  // independently so that a supply type never stays at one altitude or range.
+  const rotation = wave * Math.PI * (3 - Math.sqrt(5));
+  MAP_SUPPLIES.forEach((kind, index) => {
+    const radius = [740, 1280, 2130, 3220][(index + wave) % 4];
+    const y = [95, 410, 225, 620][(index + Math.floor(wave / 2)) % 4];
+    let angle = rotation + index * Math.PI / 2;
+    const overlaps = (x: number, z: number) => Math.hypot(player.x - x, player.z - z) < 170 ||
+      drops.some(({ position }) => Math.hypot(position[0] - x, position[2] - z) < 170);
+    if (overlaps(radius * Math.cos(angle), radius * Math.sin(angle))) angle += Math.PI / 3;
+    drops.push(supply(wave, kind, radius * Math.cos(angle), y, radius * Math.sin(angle)));
   });
+  return drops;
 }
 
 function altitudeOffset(role: EnemyRole, now: number) {

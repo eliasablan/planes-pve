@@ -75,13 +75,13 @@ describe("pickup collection receipts", () => {
   test("full boxes are consumed with zero receipts and duplicate calls do not collect again", () => {
     const state = useGameStore.getState();
     state.setAmmo(180);
-    state.setMissiles(5);
+    state.setMissiles(8);
     state.spawnPvePickups([pickup("a", "ammo"), pickup("m", "missile"), pickup("r", "repair")]);
     for (const id of ["a", "m", "r", "a", "m", "r", "missing"]) state.collectPvePickup(id);
     const after = useGameStore.getState();
     expect(after.pvePickups).toEqual({});
     expect(after.pvePickupReceipts.map(({ amount }) => amount)).toEqual([0, 0, 0]);
-    expect([after.ammo, after.missiles, after.hp]).toEqual([180, 5, 100]);
+    expect([after.ammo, after.missiles, after.hp]).toEqual([180, 8, 100]);
   });
 
   test("collections in one synchronous batch retain separate receipts and sequential capacity", () => {
@@ -107,7 +107,8 @@ describe("pickup collection receipts", () => {
     const restarted = useGameStore.getState();
     expect(restarted.pvePickups).toEqual({});
     expect(restarted.pvePickupReceipts).toEqual([]);
-    expect([restarted.ammo, restarted.missiles, restarted.hp]).toEqual([120, 3, 100]);
+    expect([restarted.ammo, restarted.missiles, restarted.hp]).toEqual([120, 5, 100]);
+    expect(restarted.maxMissiles).toBe(8);
     expect(restarted.gameStatus).toBe("playing");
   });
 });
