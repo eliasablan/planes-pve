@@ -2,7 +2,7 @@
 
 import { Billboard, Html, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { applyLocalDamage } from "@/lib/combatResolution";
 import { ROLE_STATS } from "@/lib/pveRules";
@@ -48,9 +48,18 @@ function EnemyAircraft({ enemy }: { enemy: EnemyState }) {
   return (
     <group position={enemy.position} rotation={[0, enemy.heading + Math.PI, 0]} scale={stats.scale}>
       <AirplaneModel hp={100 * enemy.hp / enemy.maxHp} variant="enemy" playerColor={stats.color} />
-      <Text position={[0, 2.6, 0]} fontSize={0.42} color={stats.color} anchorX="center" anchorY="middle">
-        {enemy.role.toUpperCase()}
-      </Text>
+      <Billboard position={[0, 4.5, 0]}>
+        <mesh>
+          <ringGeometry args={[0.95, 1.65, 4]} />
+          <meshBasicMaterial color={stats.color} toneMapped={false} />
+        </mesh>
+      </Billboard>
+      {/* Loading the label font must never blank the flight camera on handoff. */}
+      <Suspense fallback={null}>
+        <Text position={[0, 2.6, 0]} fontSize={0.42} color={stats.color} anchorX="center" anchorY="middle">
+          {enemy.role.toUpperCase()}
+        </Text>
+      </Suspense>
       <EnemyHealthBar ratio={enemy.hp / enemy.maxHp} color={stats.color} />
     </group>
   );

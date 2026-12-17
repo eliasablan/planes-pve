@@ -191,14 +191,14 @@ function WaveBanner({ wave }: { wave: number }) {
         style={{ animation: "wave-announce 2.6s ease-out forwards" }}
       >
         <div className="text-center">
-          <div className="text-xs text-wf-dim">INCOMING_WAVE</div>
+          <div className="text-xs text-wf-dim">INCOMING</div>
           <div
             className="mt-2 text-7xl font-light leading-none sm:text-8xl"
             style={{ textShadow: "0 0 2px #000, 0 0 40px rgba(0,0,0,0.6)" }}
           >
             Wave {"// "}{waveAnnouncement.toString().padStart(2, "0")}
           </div>
-          <div className="mt-3 text-xs text-wf-dim">ELIMINATE_ALL_CONTACTS</div>
+          <div className="mt-3 text-xs text-wf-dim">Destroy all enemy aircraft</div>
         </div>
       </div>
     )}
@@ -224,7 +224,7 @@ function HudRadar() {
   })));
   const supply = findUsefulPickup(pvePickups, { ammo, maxAmmo, missiles, maxMissiles, hp, maxHp },
     [localPlayerPosition[0], altitude - 5, localPlayerPosition[1]], heading, true);
-  return <CombatRadar enemies={pveEnemies} pickups={pvePickups} position={localPlayerPosition} heading={heading} selectedId={supply?.pickup.id} />;
+  return <CombatRadar altitude={altitude - 5} enemies={pveEnemies} pickups={pvePickups} position={localPlayerPosition} heading={heading} selectedId={supply?.pickup.id} />;
 }
 
 function AimGuidance() {
@@ -238,8 +238,6 @@ function AimGuidance() {
         <HitFeedback />
       </div>
 
-      <EnemyDirections />
-
       {boundaryWarning && (
         <div className="flex items-center gap-3 border border-wf-danger bg-black/70 px-5 py-3 text-sm font-medium text-wf-danger">
           <AlertTriangle className="h-4 w-4" />
@@ -252,19 +250,11 @@ function AimGuidance() {
           className="border border-wf-danger bg-wf-danger px-6 py-3 text-sm font-semibold text-black"
           style={{ animation: "title-flicker 1.2s ease-in-out infinite" }}
         >
-          AIRFRAME_CRITICAL
+          CRITICAL DAMAGE
         </div>
       )}
     </div>
   );
-}
-
-function EnemyDirections() {
-  const { pveEnemies, localPlayerPosition, heading } = useGameStore(useShallow(state => ({
-    pveEnemies: state.pveEnemies, localPlayerPosition: state.localPlayerPosition, heading: state.heading,
-  })));
-  return nearestEnemies(pveEnemies, localPlayerPosition).map(enemy =>
-    <NearbyEnemyArrow key={enemy.id} enemy={enemy} heading={heading} localPlayerPosition={localPlayerPosition} />);
 }
 
 function HitFeedback() {
@@ -315,7 +305,7 @@ function FlightNotifications() {
           return (
             <div key={notification.key} data-flight-notification={notification.type} className="flex items-center gap-2 border-l-2 bg-black/70 px-2.5 py-2 text-xs" style={{ borderColor: presentation?.color ?? "#f2f2f0", opacity: Math.min(1, (3200 - age) / 450) }}>
               {receipt && presentation ? <>
-                <PickupIcon kind={receipt.kind} className="h-5 w-5 shrink-0 text-white" />
+                <PickupIcon kind={receipt.kind} color={presentation.color} className="h-5 w-5 shrink-0" />
                 <span>{receipt.amount > 0 ? `+${formatBenefit(receipt.amount)} ${presentation.unit} collected` : `${presentation.label} full · collected`}</span>
               </> : notification.type === "kill" ? <>
                 <Crosshair aria-hidden="true" className="h-5 w-5 shrink-0 text-wf-ink" />
@@ -334,8 +324,8 @@ function FlightReadouts() {
     altitude: Math.round(state.altitude), groundClearance: Math.round(state.groundClearance), speed: Math.round(state.speed),
   })));
   return <>
-    <Telemetry icon={<Gauge />} label="ALTITUDE" value={altitude} unit="ft" detail={`ABOVE_GROUND ${groundClearance}`} />
-    <Telemetry icon={<Target />} label="SPEED" value={speed} unit="kmh" />
+    <Telemetry icon={<Gauge />} label="ALTITUDE" value={altitude} unit="ft" detail={`ABOVE GROUND ${groundClearance}`} />
+    <Telemetry icon={<Target />} label="SPEED" value={speed} unit="km/h" />
   </>;
 }
 
@@ -349,7 +339,7 @@ function HealthReadout() {
       }`}
     >
       <div className="mb-3 flex items-center justify-between max-sm:mb-1 [@media(max-height:500px)]:mb-1">
-        <span className="flex items-center gap-2 text-[11px] font-medium text-wf-dim">
+        <span className="flex items-center gap-2 text-xs font-medium text-wf-dim">
           <HeartPulse className={`h-4 w-4 ${isLowHealth ? "text-wf-danger" : "text-wf-ink"}`} />
           HEALTH
         </span>
@@ -382,60 +372,6 @@ function formatBenefit(amount: number) {
   return amount > 0 && amount < 0.1 ? "<0.1" : Number(amount.toFixed(1));
 }
 
-function nearestEnemies(
-  enemies: ReturnType<typeof useGameStore.getState>["pveEnemies"],
-  localPlayerPosition: [number, number],
-) {
-  return Object.values(enemies)
-    .map((enemy) => {
-      const dx = enemy.position[0] - localPlayerPosition[0];
-      const dz = enemy.position[2] - localPlayerPosition[1];
-      return { ...enemy, distance: Math.sqrt(dx * dx + dz * dz) };
-    })
-    .filter((enemy) => enemy.distance < 900)
-    .sort((a, b) => a.distance - b.distance)
-    .slice(0, 4);
-}
-
-function NearbyEnemyArrow({
-  enemy,
-  heading,
-  localPlayerPosition,
-}: {
-  enemy: { role: string; position: [number, number, number]; distance: number };
-  heading: number;
-  localPlayerPosition: [number, number];
-}) {
-  const dx = enemy.position[0] - localPlayerPosition[0];
-  const dz = enemy.position[2] - localPlayerPosition[1];
-  const bearing = Math.atan2(dx, -dz);
-  const screenAngle = bearing + (heading * Math.PI) / 180;
-  const color = enemy.role === "bomber" ? "#f4c95d" : enemy.role === "fighter" ? "#f65f5f" : "#51d6a3";
-  const opacity = Math.max(0.32, 1 - enemy.distance / 980);
-  const radius = 118;
-  const x = Math.sin(screenAngle) * radius;
-  const y = -Math.cos(screenAngle) * radius;
-
-  return (
-    <div
-      className="absolute left-1/2 top-1/2 h-8 w-8"
-      style={{
-        opacity,
-        transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) rotate(${screenAngle}rad)`,
-      }}
-    >
-      <div
-        className="mx-auto h-0 w-0 border-x-[7px] border-b-[12px] border-x-transparent"
-        style={{
-          borderBottomColor: color,
-          filter: `drop-shadow(0 0 8px ${color})`,
-        }}
-      />
-      <div className="mt-1 h-px w-full" style={{ backgroundColor: color, opacity: 0.35 }} />
-    </div>
-  );
-}
-
 function hitGradient(angle: number) {
   const x = 50 + Math.sin(angle) * 48;
   const y = 50 + Math.cos(angle) * 48;
@@ -449,7 +385,7 @@ function hitGradient(angle: number) {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="wf-frame flex min-w-32 flex-col justify-center px-4 py-3 [@media(max-height:500px)]:min-w-20 [@media(max-height:500px)]:px-2 [@media(max-height:500px)]:py-2">
-      <div className="text-[11px] font-medium text-wf-dim">{label}</div>
+      <div className="text-xs font-medium text-wf-dim">{label}</div>
       <div className="mt-1 text-3xl font-light leading-none text-wf-ink max-sm:text-xl [@media(max-height:500px)]:text-xl">
         {value}
       </div>
@@ -472,15 +408,15 @@ function Telemetry({
 }) {
   return (
     <div className="wf-frame flex min-w-36 flex-col justify-center p-4 max-sm:min-w-20 max-sm:p-2 [@media(max-height:500px)]:min-w-20 [@media(max-height:500px)]:p-2">
-      <div className="mb-1 flex items-center gap-2 text-[11px] font-medium text-wf-dim">
+      <div className="mb-1 flex items-center gap-2 text-xs font-medium text-wf-dim">
         <span className="text-wf-ink [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
         {label}
       </div>
       <div className="text-3xl font-light leading-none max-sm:text-xl [@media(max-height:500px)]:text-xl">
         {value}
-        <span className="ml-1 text-[11px] uppercase text-wf-dim">{unit}</span>
+        <span className="ml-1 text-xs uppercase text-wf-dim">{unit}</span>
       </div>
-      {detail && <div data-hud-telemetry-detail className="mt-1 max-sm:hidden [@media(max-height:500px)]:hidden text-[11px] text-wf-dim tabular-nums">{detail}</div>}
+      {detail && <div data-hud-telemetry-detail className="mt-1 max-sm:hidden [@media(max-height:500px)]:hidden text-xs text-wf-dim tabular-nums">{detail}</div>}
     </div>
   );
 }
@@ -507,7 +443,7 @@ function Weapon({
       } ${low ? "border-wf-danger" : ""}`}
     >
       <div
-        className={`mb-1 flex items-center gap-2 text-[11px] font-medium ${
+        className={`mb-1 flex items-center gap-2 text-xs font-medium ${
           active ? "text-wf-ink" : "text-wf-dim"
         }`}
       >

@@ -2,8 +2,9 @@
 
 import { Canvas, type RootState } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import * as THREE from "three";
+import { EnemyDirections } from "./EnemyDirections";
 import { Environment } from "./Environment";
 import { Airplane } from "./Airplane";
 import { PveDirector } from "./PveDirector";
@@ -26,6 +27,7 @@ function configureRenderer(state: RootState) {
 
 export default function Scene({ onExit }: { onExit?: () => void }) {
   const { settings, update, dpr } = useDisplaySettings();
+  const overlay = useRef<HTMLCanvasElement>(null);
   const gameStatus = useGameStore(state => state.gameStatus);
   const hp = useGameStore(state => state.hp);
   const paused = useGameStore(state => state.paused);
@@ -81,9 +83,13 @@ export default function Scene({ onExit }: { onExit?: () => void }) {
                 <Environment />
                 <Airplane />
                 <PveDirector />
+                <EnemyDirections overlay={overlay} />
               </Physics>
             </Suspense>
           </Canvas>
+              <canvas ref={overlay} aria-hidden width={800} height={800}
+                style={{ width: `min(64vmin, ${4.3 * settings.hudScale}px)` }}
+                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
           <HUD display={settings} onDisplayChange={update} />
         </>
       )}
